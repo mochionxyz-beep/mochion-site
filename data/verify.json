@@ -4,7 +4,7 @@
     "name": "record-verify",
     "version": "0.1.0"
   },
-  "generated_at": "2026-11-30T08:47:24.008Z",
+  "generated_at": "2026-12-01T16:21:26.808Z",
   "verdict": "FAIL",
   "claims": {
     "append_only": "fail",
@@ -13,12 +13,12 @@
     "witnessed": "pass"
   },
   "stats": {
-    "days_published": 182,
+    "days_published": 183,
     "days_backfilled": 43,
-    "days_witnessed": 139
+    "days_witnessed": 140
   },
   "finding_counts": {
-    "error": 863,
+    "error": 864,
     "warn": 0,
     "note": 4,
     "unknown": 0
