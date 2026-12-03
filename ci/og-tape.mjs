@@ -4,7 +4,8 @@
 // stays feed-readable forever) · outcome ticks column-locked under each candle ·
 // all-time stats line (the honesty guard for the window) · the hand-stamped
 // "VERIFIED BY MOCHI · STILL RUNNING" seal (ci/assets/mochi-seal-rough.png; clean
-// master kept at brand/mascot/mochi-seal.png).
+// master kept at brand/mascot/mochi-seal.png) — drawn ONLY while data/verify.json
+// passes (see `verified` below).
 // One day-outcome rule everywhere: close vs prev close, ±0.05 = flat — matches the
 // posting bot and the site panel.
 // Non-fatal in CI — deploy.yml falls back to the static card if this fails.
@@ -21,6 +22,18 @@ const C = {
 
 const d = JSON.parse(readFileSync(new URL('../data/public.json', import.meta.url), 'utf8'));
 const sealB64 = readFileSync(new URL('./assets/mochi-seal-rough.png', import.meta.url)).toString('base64');
+// The seal says VERIFIED, so it only goes on the card when that's true: the
+// same rule <verified-tape> uses for its "never rewritten" line — a fresh
+// (< 48h) data/verify.json with every claim "pass". Anything else (FAIL,
+// stale, missing, unparseable) = no seal. Never a hardcoded VERIFIED.
+const SEAL_MAX_AGE_H = 48;
+const verified = (() => {
+  try {
+    const v = JSON.parse(readFileSync(new URL('../data/verify.json', import.meta.url), 'utf8'));
+    const fresh = Date.now() - new Date(v.generated_at).getTime() < SEAL_MAX_AGE_H * 3600000;
+    return fresh && !!v.claims && Object.values(v.claims).every((x) => x === 'pass');
+  } catch { return false; }
+})();
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 // ---------- shared chrome ----------
@@ -125,7 +138,7 @@ if (!d || d.status === 'no_data' || !d.equity_curve?.length) {
   <text x="90" y="300" font-family="Alfa Slab One" font-size="54" fill="${C.ink}">the tape prints here</text>
   <text x="90" y="356" font-family="Special Elite" font-size="28" fill="${C.sec}">waiting for the first honest day</text>
   <text x="90" y="560" font-family="Special Elite" font-size="24" fill="${C.sec}">don't trust — watch</text>
-  ${mochiSeal(W - 330, 300, 250)}`;
+  ${verified ? mochiSeal(W - 330, 300, 250) : ''}`;
 } else {
   const full = d.equity_curve;
   const win = full.slice(-WINDOW);
@@ -152,7 +165,7 @@ if (!d || d.status === 'no_data' || !d.equity_curve?.length) {
   <text x="${dotsX}" y="${521}" font-family="Special Elite" font-size="26" fill="${C.ink}">${statLine}</text>
   <text x="${dotsX}" y="${563}" font-family="Special Elite" font-size="22" fill="${C.sec}">the machine is running  ·  wins and losses, in the open</text>
   ${halftone()}
-  ${mochiSeal(938, 383, 206)}`;
+  ${verified ? mochiSeal(938, 383, 206) : ''}`;
 }
 
 const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${frame()}${body}</svg>`;

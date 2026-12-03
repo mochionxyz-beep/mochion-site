@@ -43,8 +43,19 @@ jobs:
           # entirely -- silently failing to publish the report at exactly
           # the moment it has something to say. Publishing the verdict,
           # including a FAIL one, is the whole point of this workflow.
+          #
+          # --since 2026-07-11: the record went public 2026-07-10 with a
+          # backfill plus a same-day recompute (e9efb02), both disclosed in
+          # data/amendments.json. record.v1 treats ANY published-return edit
+          # as a permanent failure, even a disclosed one, so the verdict is
+          # scoped to the day after launch. That scope is NOT silent: it is
+          # written into verify.json (scope.since) and printed in the tape's
+          # status line ("never rewritten since 2026-07-11"). An auditor
+          # running record-verify without the flag still sees full history.
+          # Owner decision 2026-12-03.
           npx --yes github:mochionxyz-beep/record-kit . \
             --url https://mochion.xyz/data/public.json \
+            --since 2026-07-11 \
             --format verify-json --out data/verify.json || true
 
       - name: Commit the report if it changed
