@@ -13,6 +13,8 @@ dist/
 # a short-retention GitHub Actions artifact, never as a commit (candidates
 # not yet approved would otherwise become permanently public in git history)
 ci/.draft-output/
+# rolling memory of past drafts (ci/draft-variety.mjs) — Actions cache only, same reason
+ci/.draft-history/
 
 # secrets & local infra — NEVER commit
 .env

@@ -29,6 +29,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install CI generators (pinned)
         run: npm ci --prefix ci --no-audit --no-fund
+      # Rolling memory of every past DRAFT (posted or skipped), so the drafter
+      # stops re-suggesting the same lines — see ci/draft-variety.mjs. Lives
+      # in the Actions cache, NEVER in git: unapproved drafts must not become
+      # permanent public history (same reason ci/.draft-output/ is ignored).
+      # Each run saves under a new key; restore-keys picks up the newest.
+      # A cache miss (first run, or >7 days without a run) just means an
+      # empty history — the WORN_OUT seed list still blocks the old repeats.
+      - name: Restore draft history
+        uses: actions/cache/restore@v4
+        with:
+          path: ci/.draft-history
+          key: draft-history-${{ github.run_id }}
+          restore-keys: draft-history-
       - name: Draft today's candidates
         id: draft
         env:
@@ -61,6 +74,12 @@ jobs:
           else
             echo "have_draft=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Save draft history
+        if: always() && hashFiles('ci/.draft-history/history.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: ci/.draft-history
+          key: draft-history-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: steps.check.outputs.have_draft == 'true'
         with:

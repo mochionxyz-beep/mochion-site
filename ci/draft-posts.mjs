@@ -39,6 +39,7 @@
 // entirely in approve-post.mjs.
 
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { creds, whoAmI, myRecentTweets, isReply, weekTally } from './x-lib.mjs';
 import { readJson, readText } from './file-utils.mjs';
 import { generate } from './gemini.mjs';
@@ -46,22 +47,26 @@ import { check, identityConfigured } from './guard.mjs';
 import { CAST, CATCHPHRASES, VOICE_RULES, FEW_SHOT, BANNED_CTAS } from './voice.mjs';
 import { parseLogEntries, sortEntriesDesc } from './log-entries.mjs';
 import { notify } from './notify.mjs';
+import { pickTopic, tooSimilar, loadHistory, saveHistory, WORN_OUT } from './draft-variety.mjs';
 
 const DRY = (process.env.DRY_RUN || 'false').toLowerCase() === 'true';
 
 // general, standalone knowledge — no Mochion framing, must read as useful on
 // its own to anyone in trading/investing, not just people who follow this account
 const GENERAL_PILLARS = [
-  { id: 'risk-wisdom', mochion: false, task: 'ONE plain sentence of risk-management wisdom that applies to any trader — pick just ONE of: position sizing, cutting losses early, protecting capital over chasing gains. Say only that one thing, in one breath. Do not stack a second point onto it.' },
-  { id: 'psychology', mochion: false, task: 'ONE plain sentence about a trading psychology pitfall (FOMO, revenge trading, sunk-cost thinking, overconfidence after a win). Name the pitfall, or the fix — not a full explanation of both. One breath.' },
-  { id: 'algo-concepts', mochion: false, task: "ONE plain sentence explaining a single systematic-trading concept (overfitting, backtesting pitfalls, survivorship bias, look-ahead bias, slippage, paper vs live) simply enough a beginner gets it instantly. Pick one concept, not a list." },
-  { id: 'market-wisdom', mochion: false, task: 'ONE plain sentence of timeless investing wisdom — time in the market, compounding, diversification, discipline over strategy. Pick ONE, say it plainly, stop.' },
-  { id: 'open-question', mochion: false, task: "ONE short, genuine, open-ended question about trading, investing, or algo-trading that invites real replies — something you're actually curious how other traders/builders handle. Must read as sincere curiosity, not a rhetorical hook. The question ONLY — no setup sentence, no self-answer." },
+// (the concrete topic for each pillar comes from TOPICS in draft-variety.mjs,
+// least-recently-used first — naming example topics here made the model pick
+// the same obvious one every time; see that file's header)
+  { id: 'risk-wisdom', mochion: false, task: 'ONE plain sentence of risk-management wisdom about TODAY\'S TOPIC that applies to any trader. Say only that one thing, in one breath. Do not stack a second point onto it.' },
+  { id: 'psychology', mochion: false, task: 'ONE plain sentence about the trading-psychology pitfall in TODAY\'S TOPIC. Name the pitfall, or the fix — not a full explanation of both. One breath.' },
+  { id: 'algo-concepts', mochion: false, task: "ONE plain sentence explaining the systematic-trading idea in TODAY'S TOPIC simply enough a beginner gets it instantly." },
+  { id: 'market-wisdom', mochion: false, task: "ONE plain sentence of timeless investing wisdom about TODAY'S TOPIC. Say it plainly, stop." },
+  { id: 'open-question', mochion: false, task: "ONE short, genuine, open-ended question asking other traders/builders about TODAY'S TOPIC — something you're actually curious how they handle. Must read as sincere curiosity, not a rhetorical hook. The question ONLY — no setup sentence, no self-answer." },
 ];
 
 // the earlier, Mochion-specific pillar — kept, but now the occasional
 // exception (see todaysPillars), not the default.
-const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain sentence about the discipline of monitoring an automated system and owning mistakes honestly. A principle, not a report — do not invent a specific bug, outage, or incident. If today's grounding below gives you a real recent note or build-log title, you may reference THAT specifically and briefly; otherwise stay general and short." };
+const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain sentence about TODAY'S TOPIC, as part of the discipline of monitoring an automated system and owning mistakes honestly. A principle, not a report — do not invent a specific bug, outage, or incident. If today's grounding below gives you a real recent note or build-log title, you may reference THAT specifically and briefly; otherwise stay general and short." };
 
 // 3 general pillars a day, rotating through all 5 so nothing repeats two
 // days running; the Mochion pillar swaps in for one slot roughly 1 day in 4.
@@ -118,7 +123,21 @@ try {
   recentTexts = recent.filter((tw) => !isReply(tw)).slice(0, 15).map((tw) => tw.text);
 } catch (e) { console.error('draft-posts: recent-posts read skipped (' + e.message + ')'); }
 
-function buildPrompt(pillar) {
+// Every past DRAFT, posted or not — carried between runs by the Actions cache
+// (content-draft.yml), never committed. Without it, skipped drafts were never
+// remembered and the same lines kept coming back. Missing file = first run.
+const HISTORY_PATH = fileURLToPath(new URL('.draft-history/history.json', import.meta.url));
+const history = loadHistory(HISTORY_PATH);
+const today = new Date().toISOString().slice(0, 10);
+const topics = Object.fromEntries(pillarsToday.map((p) => [p.id, pickTopic(p.id, day, history)]));
+// what a new draft must not echo: every remembered draft, the posts actually
+// on the account, and the lines that were worn out before history existed
+const pastTexts = [...history.map((h) => h.text), ...recentTexts, ...WORN_OUT];
+const OPENING_WINDOW_DAYS = 14;
+const openingCutoff = new Date(Date.parse(today) - OPENING_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+const recentDraftTexts = [...history.filter((h) => h.date >= openingCutoff).map((h) => h.text), ...recentTexts.slice(0, 5)];
+
+function buildPrompt(pillar, extraAvoid = []) {
   const mochionSection = pillar.mochion ? `
 THE CAST — reference AT MOST one, only if it fits naturally, never forced:
 ${CAST.map((cc) => `- ${cc.name}: ${cc.job}`).join('\n')}
@@ -143,6 +162,8 @@ ${mochionGrounding.latestLogTitle ? `- most recent build-log entry: "${mochionGr
 ${mochionGrounding.devlogNote ? `- a real recent note from the workshop: "${mochionGrounding.devlogNote}"` : ''}
 ` : '';
 
+  const avoid = [...extraAvoid, ...history.filter((h) => h.pillar === pillar.id).slice(-10).map((h) => h.text), ...WORN_OUT.slice(0, 4)];
+
   return `You are drafting ONE X (Twitter) post for an account that mostly teaches broad, general trading/investing/algo-trading knowledge. It also build-in-publics a small crypto trading project called Mochion, but that is NOT today's topic unless stated below.
 
 VOICE — follow exactly:
@@ -159,36 +180,45 @@ HARD RULES, no exceptions:
 - SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.
 - lowercase preferred. no hashtags. no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.
 - length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.
-${grounding}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
+${grounding}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
-TASK: ${pillar.task}
+${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pillar.task}
 
 Reply with ONLY the post text. No quotes, no preamble, no explanation.`;
 }
 
+const TRIES = 3;
 async function draftOne(pillar) {
-  for (let tryNum = 1; tryNum <= 2; tryNum++) {
+  const rejected = [];
+  for (let tryNum = 1; tryNum <= TRIES; tryNum++) {
     let text;
-    try { text = await generate(buildPrompt(pillar), { temperature: 0.95 }); }
+    try { text = await generate(buildPrompt(pillar, rejected), { temperature: 0.95 }); }
     catch (e) {
       // A transient provider blip (gemini.mjs already retried 3x internally
       // and still failed — e.g. a real "high demand" 503) deserves the same
       // second-attempt treatment as a guard rejection below, not less. Only
       // bail immediately on the LAST try.
       console.error(`draft-posts: [${pillar.id}] try ${tryNum} gemini failed (${e.message})`);
-      if (tryNum < 2) continue;
+      if (tryNum < TRIES) continue;
       return null;
     }
     if (!text) return null;   // no key — degrade to nothing, caller handles it
     text = text.trim().replace(/^["']|["']$/g, '');
     const g = check(text);
-    if (g.ok) return { pillar: pillar.id, text, warnings: g.warnings };
+    if (g.ok) {
+      // a repeat is worse than a quiet day: on the last try, drop it
+      const dup = tooSimilar(text, pastTexts, { openingTexts: recentDraftTexts });
+      if (!dup) return { pillar: pillar.id, topic: topics[pillar.id], text, warnings: g.warnings };
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} repeat: ${dup}`);
+      rejected.push(text);
+      continue;
+    }
     console.error(`draft-posts: [${pillar.id}] try ${tryNum} rejected: ${g.violations.map((v) => v.rule).join(',')}`);
   }
   return null;
 }
 
-console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => p.id).join(', ')}`);
+console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => `${p.id} (${topics[p.id]})`).join(', ')} · history ${history.length} drafts`);
 
 const drafted = (await Promise.all(pillarsToday.map(draftOne))).filter(Boolean);
 
@@ -205,6 +235,9 @@ const lines = candidates.map((cd) => `<b>${cd.n}.</b> [${cd.pillar}]\n${cd.text}
 await notify(`🍡 <b>today's drafts</b> — reply 1/2/3 to post, or "skip"\n\n${lines}`);
 
 if (DRY) { console.error('draft-posts: DRY RUN — not writing candidates.json / have_draft output'); process.exit(0); }
+
+const kept = saveHistory(HISTORY_PATH, [...history, ...drafted.map((d2) => ({ date: today, day, pillar: d2.pillar, topic: d2.topic, text: d2.text }))], today);
+console.error(`draft-posts: draft history now ${kept} entries`);
 
 const outDir = new URL('.draft-output/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
