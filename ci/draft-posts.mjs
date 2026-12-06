@@ -48,6 +48,7 @@ import { CAST, CATCHPHRASES, VOICE_RULES, FEW_SHOT, BANNED_CTAS } from './voice.
 import { parseLogEntries, sortEntriesDesc } from './log-entries.mjs';
 import { notify } from './notify.mjs';
 import { pickTopic, tooSimilar, loadHistory, saveHistory, WORN_OUT } from './draft-variety.mjs';
+import { fetchHeadlines } from './news.mjs';
 
 const DRY = (process.env.DRY_RUN || 'false').toLowerCase() === 'true';
 
@@ -68,12 +69,21 @@ const GENERAL_PILLARS = [
 // exception (see todaysPillars), not the default.
 const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain sentence about TODAY'S TOPIC, as part of the discipline of monitoring an automated system and owning mistakes honestly. A principle, not a report — do not invent a specific bug, outage, or incident. If today's grounding below gives you a real recent note or build-log title, you may reference THAT specifically and briefly; otherwise stay general and short." };
 
+// Owner request 2026-12-06: the daily slate should also react to the latest
+// crypto news. Slot 1 is a news take whenever fresh headlines were fetched
+// (ci/news.mjs); the headline list is the draft's ONLY source of facts, and
+// Telegram shows the chosen headline + link so it can be checked before
+// approving. The post itself never carries the link.
+const NEWS_PILLAR = { id: 'news', mochion: false, news: true, task: "Pick the ONE headline above where a calm, durable takeaway fits most naturally. Write ONE or two plain sentences: say briefly what happened (only what the headline says — no extra facts, no numbers), then the takeaway about risk, discipline, or how a careful system should handle news like this. Not a price call, not a market view, not advice about what anyone should do with their money." };
+
 // 3 general pillars a day, rotating through all 5 so nothing repeats two
 // days running; the Mochion pillar swaps in for one slot roughly 1 day in 4.
-function todaysPillars(day) {
+// With headlines, the news pillar takes slot 1 and the general rotation
+// keeps the other two (no headlines = the old 3-pillar slate).
+function todaysPillars(day, haveNews) {
   const picks = [0, 1, 2].map((k) => GENERAL_PILLARS[(day + k) % GENERAL_PILLARS.length]);
   if (day % 4 === 0) picks[2] = MOCHION_PILLAR;
-  return picks;
+  return haveNews ? [NEWS_PILLAR, picks[0], picks[2]] : picks;
 }
 
 const d = readJson('data/public.json');
@@ -91,7 +101,22 @@ if (!process.env.GEMINI_API_KEY) {
 if (!identityConfigured()) console.error('draft-posts: WARNING — IDENTITY_DENYLIST unset, identity rule skipped');
 
 const day = d.days_live;
-const pillarsToday = todaysPillars(day);
+
+// Every past DRAFT, posted or not — carried between runs by the Actions cache
+// (content-draft.yml), never committed. Without it, skipped drafts were never
+// remembered and the same lines kept coming back. Missing file = first run.
+const HISTORY_PATH = fileURLToPath(new URL('.draft-history/history.json', import.meta.url));
+const history = loadHistory(HISTORY_PATH);
+
+// fresh headlines, minus stories an earlier news draft already covered;
+// any failure = no news slot today, never a failed run
+let headlines = [];
+try {
+  headlines = await fetchHeadlines({ usedTitles: history.filter((h) => h.pillar === 'news').map((h) => h.topic).filter(Boolean) });
+} catch (e) { console.error('draft-posts: news fetch skipped (' + e.message + ')'); }
+console.error(`draft-posts: ${headlines.length} fresh headline(s)`);
+
+const pillarsToday = todaysPillars(day, headlines.length > 0);
 const needsMochionContext = pillarsToday.some((p) => p.mochion);
 
 // This grounding is real, but only the Mochion pillar ever reads it —
@@ -123,11 +148,6 @@ try {
   recentTexts = recent.filter((tw) => !isReply(tw)).slice(0, 15).map((tw) => tw.text);
 } catch (e) { console.error('draft-posts: recent-posts read skipped (' + e.message + ')'); }
 
-// Every past DRAFT, posted or not — carried between runs by the Actions cache
-// (content-draft.yml), never committed. Without it, skipped drafts were never
-// remembered and the same lines kept coming back. Missing file = first run.
-const HISTORY_PATH = fileURLToPath(new URL('.draft-history/history.json', import.meta.url));
-const history = loadHistory(HISTORY_PATH);
 const today = new Date().toISOString().slice(0, 10);
 const topics = Object.fromEntries(pillarsToday.map((p) => [p.id, pickTopic(p.id, day, history)]));
 // what a new draft must not echo: every remembered draft, the posts actually
@@ -138,6 +158,17 @@ const openingCutoff = new Date(Date.parse(today) - OPENING_WINDOW_DAYS * 86_400_
 const recentDraftTexts = [...history.filter((h) => h.date >= openingCutoff).map((h) => h.text), ...recentTexts.slice(0, 5)];
 
 function buildPrompt(pillar, extraAvoid = []) {
+  const newsSection = pillar.news ? `
+TODAY'S CRYPTO HEADLINES (last day or so) — these are the ONLY facts you may use:
+${headlines.map((h, i) => `${i + 1}. ${h.title} (${h.source})`).join('\n')}
+
+NEWS RULES:
+- you may name the coin, project, or company the headline names; state nothing the headline doesn't.
+- never a price call, "bullish"/"bearish", or a view on where anything is heading. never tell anyone to buy, sell, hold, or move funds.
+- skip headlines that are mainly about one named person, politics, sanctions, or a crime.
+- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
+- start your reply with the headline's number and a pipe, then the post. example shape: 3|<post text>
+` : '';
   const mochionSection = pillar.mochion ? `
 THE CAST — reference AT MOST one, only if it fits naturally, never forced:
 ${CAST.map((cc) => `- ${cc.name}: ${cc.job}`).join('\n')}
@@ -176,11 +207,11 @@ HARD RULES, no exceptions:
 - NEVER promise future performance ("will recover", "back to green soon").
 - NEVER weather, local time, a city, or any personal name.
 - NEVER invent a specific technical mechanism, metric, or threshold — teach the general, correct idea, not a fabricated specific.
-- NEVER claim a specific event, incident, or narrative happened unless it is explicitly given to you in today's grounding below.
-- SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.
+- NEVER claim a specific event, incident, or narrative happened unless it is explicitly given to you below (today's grounding or today's headlines).
+- ${pillar.news ? 'SHORT. Target 90–180 characters, hard cap 220 — the news part in a few words, then ONE takeaway.' : 'SHORT. Target 60–120 characters, hard cap 140.'} ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.
 - lowercase preferred. no hashtags. no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.
 - length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.
-${grounding}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
+${grounding}${newsSection}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
 ${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pillar.task}
 
@@ -203,12 +234,21 @@ async function draftOne(pillar) {
       return null;
     }
     if (!text) return null;   // no key — degrade to nothing, caller handles it
+    let source = null;
+    if (pillar.news) {
+      // "<n>|<post>" — the number says which headline the take is about, so
+      // Telegram can show it for checking. Unparseable = retry, never guess.
+      const m = /^\s*(\d+)\s*\|\s*([\s\S]+)$/.exec(text);
+      const h = m && headlines[Number(m[1]) - 1];
+      if (!h) { console.error(`draft-posts: [news] try ${tryNum} no valid headline number`); continue; }
+      source = h; text = m[2];
+    }
     text = text.trim().replace(/^["']|["']$/g, '');
     const g = check(text);
     if (g.ok) {
       // a repeat is worse than a quiet day: on the last try, drop it
       const dup = tooSimilar(text, pastTexts, { openingTexts: recentDraftTexts });
-      if (!dup) return { pillar: pillar.id, topic: topics[pillar.id], text, warnings: g.warnings };
+      if (!dup) return { pillar: pillar.id, topic: source ? source.title : topics[pillar.id], source, text, warnings: g.warnings };
       console.error(`draft-posts: [${pillar.id}] try ${tryNum} repeat: ${dup}`);
       rejected.push(text);
       continue;
@@ -218,7 +258,7 @@ async function draftOne(pillar) {
   return null;
 }
 
-console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => `${p.id} (${topics[p.id]})`).join(', ')} · history ${history.length} drafts`);
+console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => p.news ? 'news' : `${p.id} (${topics[p.id]})`).join(', ')} · history ${history.length} drafts`);
 
 const drafted = (await Promise.all(pillarsToday.map(draftOne))).filter(Boolean);
 
@@ -227,11 +267,18 @@ if (!drafted.length) {
   process.exit(3);
 }
 
-const candidates = drafted.map((d2, i) => ({ n: i + 1, pillar: d2.pillar, text: d2.text }));
+const candidates = drafted.map((d2, i) => ({
+  n: i + 1, pillar: d2.pillar, text: d2.text,
+  ...(d2.source ? { source: { title: d2.source.title, outlet: d2.source.source, link: d2.source.link } } : {}),
+}));
 console.error('draft-posts: candidates —');
 candidates.forEach((cd) => console.error(`  ${cd.n}. [${cd.pillar}] ${cd.text}`));
 
-const lines = candidates.map((cd) => `<b>${cd.n}.</b> [${cd.pillar}]\n${cd.text}`).join('\n\n');
+const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+// the news candidate carries its headline + link so the story can be checked
+// before replying with its number; only cd.text is ever posted
+const lines = candidates.map((cd) => `<b>${cd.n}.</b> [${cd.pillar}]\n${esc(cd.text)}` +
+  (cd.source ? `\n<i>re: ${esc(cd.source.title)} — ${esc(cd.source.outlet)}</i>\n${esc(cd.source.link)}` : '')).join('\n\n');
 await notify(`🍡 <b>today's drafts</b> — reply 1/2/3 to post, or "skip"\n\n${lines}`);
 
 if (DRY) { console.error('draft-posts: DRY RUN — not writing candidates.json / have_draft output'); process.exit(0); }
