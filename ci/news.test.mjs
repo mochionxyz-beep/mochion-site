@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFeed, selectHeadlines, sameStory, decode, fetchHeadlines, FEEDS } from './news.mjs';
+import { parseFeed, selectHeadlines, sameStory, decode, fetchHeadlines, skipFromEnv, FEEDS } from './news.mjs';
 
 const NOW = Date.parse('2026-12-06T18:00:00Z');
 const item = (title, link, date) => `<item><title>${title}</title><link>${link}</link><pubDate>${date}</pubDate></item>`;
@@ -46,14 +46,54 @@ test('skips roundups, price calls and legal stories about people', () => {
   assert.deepEqual(out.map((h) => h.title), ['Exchange restores withdrawals after outage']);
 });
 
-test('one headline per story across outlets', () => {
+test('one entry per story, ranked by how many outlets cover it', () => {
   const out = selectHeadlines([
+    H('Payward wins conditional approval for national trust bank', 0.5, 'Cointelegraph'),
     H('Ethereum Foundation says widely used cryptography is weak, urges Tornado users to withdraw', 1, 'The Block'),
     H('Tornado users told to calmly withdraw as Ethereum Foundation flags cryptography flaw', 2, 'Decrypt'),
-    H('Payward wins conditional approval for national trust bank', 3, 'Cointelegraph'),
+    H('Ethereum Foundation urges Tornado withdrawals', 3, 'The Defiant'),
   ], { now: NOW });
   assert.equal(out.length, 2);
-  assert.equal(out[0].source, 'The Block');
+  assert.equal(out[0].coverage, 3);                 // the 3-outlet story beats the newer 1-outlet one
+  assert.deepEqual(out[0].outlets.sort(), ['Decrypt', 'The Block', 'The Defiant']);
+  assert.equal(out[1].coverage, 1);
+});
+
+test('a side story that drifted in via a shared name never speaks for the group', () => {
+  const out = selectHeadlines([
+    H('OpenAI, Anthropic face risk of AI model theft', 0.5, 'The Block'),   // shortest + newest, different story
+    H('OpenAI, Anthropic say AI found cryptography weaknesses, no immediate threat', 1, 'Decrypt'),
+    H('Anthropic and OpenAI say AI-found cryptography weaknesses pose no immediate threat', 2, 'Cointelegraph'),
+    H('OpenAI and Anthropic report cryptography weaknesses found by AI', 3, 'CryptoSlate'),
+  ], { now: NOW });
+  assert.ok(/cryptography/i.test(out[0].title), out[0].title);
+});
+
+test('non-crypto sections of crypto outlets are dropped', () => {
+  const h = { ...H('New open-weights coding model released', 1), link: 'https://thedefiant.io/frontier/ai/new-model' };
+  assert.equal(selectHeadlines([h], { now: NOW }).length, 0);
+});
+
+test('equal coverage: the more recent story ranks first', () => {
+  const out = selectHeadlines([H('Exchange restores withdrawals after outage', 5), H('Stablecoin issuer publishes reserve report', 1)], { now: NOW });
+  assert.equal(out[0].title, 'Stablecoin issuer publishes reserve report');
+});
+
+test('the lead headline prefers fewer numbers', () => {
+  const out = selectHeadlines([
+    H('Trump Media sends $25M to cover margin call on bitcoin loan', 1, 'A'),
+    H('Trump Media got margin call on bitcoin-backed loan', 2, 'B'),
+  ], { now: NOW });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].title, 'Trump Media got margin call on bitcoin-backed loan');
+});
+
+test('secret skip terms drop matching headlines; unset means no extra filter', () => {
+  const skip = skipFromEnv({ NEWS_SKIP: 'acme ?exchange|widgetcoin' });
+  const out = selectHeadlines([H('Acme Exchange halts trading', 1), H('WidgetCoin forks', 1), H('Stablecoin issuer publishes reserve report', 1)], { now: NOW, skip });
+  assert.deepEqual(out.map((h) => h.title), ['Stablecoin issuer publishes reserve report']);
+  assert.equal(skipFromEnv({}), null);
+  assert.equal(skipFromEnv({ NEWS_SKIP: '(' }), null);   // a broken regex must not crash the drafter
 });
 
 test('a story an earlier news draft already covered is not offered again', () => {
@@ -68,14 +108,16 @@ test('sameStory needs real overlap, not one shared word', () => {
 });
 
 test('a feed that fails or hangs contributes nothing; the rest still work', async () => {
-  const stories = ['Exchange restores withdrawals after outage', 'Stablecoin issuer publishes reserve report', 'Network upgrade ships after long delay', 'Wallet app patches signing bug'];
+  const stories = ['Exchange restores withdrawals after outage', 'Stablecoin issuer publishes reserve report', 'Network upgrade ships after long delay', 'Wallet app patches signing bug',
+    'Regulator opens consultation on custody rules', 'Miner group tests quantum-safe transfers', 'Lending desk winds down retail program', 'Payments firm adds stablecoin settlement', 'Validator outage delays block production'];
   const fakeFetch = async (url) => {
     if (url === FEEDS[0].url) throw new Error('network down');
     if (url === FEEDS[1].url) return { ok: false, status: 503, text: async () => '' };
     return { ok: true, status: 200, text: async () => rss(item(stories[FEEDS.findIndex((f) => f.url === url)], 'https://z.example/' + encodeURIComponent(url), 'Sun, 06 Dec 2026 17:00:00 +0000')) };
   };
   const out = await fetchHeadlines({ fetchImpl: fakeFetch, now: NOW });
-  assert.equal(out.length, FEEDS.length - 2);
+  assert.equal(out.length, Math.min(FEEDS.length - 2, 6));   // 2 feeds failed; at most 6 stories offered
+  assert.ok(!out.some((h) => [FEEDS[0].source, FEEDS[1].source].includes(h.source)));
 });
 
 test('every feed failing yields an empty list, never a throw', async () => {

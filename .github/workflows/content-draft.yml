@@ -2,7 +2,8 @@ name: Draft content
 
 # Daily: drafts 3 teach-first candidates (ci/draft-posts.mjs — 3 pillars,
 # Gemini, every candidate re-checked by ci/guard.mjs before it's kept; slot 1
-# reacts to a fresh crypto headline from public RSS feeds, ci/news.mjs, and
+# reacts to the most widely covered crypto story from public RSS feeds,
+# ci/news.mjs, and
 # its Telegram entry shows the headline + link for checking),
 # sends them to Telegram numbered for a reply, and uploads them as a
 # short-lived artifact for content-approve.yml to pick up later the same day.
@@ -49,6 +50,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           IDENTITY_DENYLIST: ${{ secrets.IDENTITY_DENYLIST }}
+          # regex of names the news slot must never touch (kept in a secret:
+          # committed, it would be an index of what it hides). Optional.
+          NEWS_SKIP: ${{ secrets.NEWS_SKIP }}
           X_API_KEY: ${{ secrets.X_API_KEY }}
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
