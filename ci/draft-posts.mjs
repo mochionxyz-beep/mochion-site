@@ -69,22 +69,28 @@ const GENERAL_PILLARS = [
 // exception (see todaysPillars), not the default.
 const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain sentence about TODAY'S TOPIC, as part of the discipline of monitoring an automated system and owning mistakes honestly. A principle, not a report — do not invent a specific bug, outage, or incident. If today's grounding below gives you a real recent note or build-log title, you may reference THAT specifically and briefly; otherwise stay general and short." };
 
-// Owner request 2026-12-06: the daily slate should also react to the latest
-// TRENDING crypto news (ranked by how many outlets cover the story). Slot 1
-// is a news take whenever fresh headlines were fetched
-// (ci/news.mjs); the headline list is the draft's ONLY source of facts, and
-// Telegram shows the chosen headline + link so it can be checked before
-// approving. The post itself never carries the link.
-const NEWS_PILLAR = { id: 'news', mochion: false, news: true, task: "Use the MOST widely covered story above (#1) — that's what everyone is talking about today. Only skip down the list if #1 breaks a news rule or no honest takeaway fits it. Write ONE or two plain sentences: say briefly what happened (only what the headline says — no extra facts, no numbers), then the takeaway about risk, discipline, or how a careful system should handle news like this. Not a price call, not a market view, not advice about what anyone should do with their money." };
+// Owner direction 2026-12-06/07: on days with news, the WHOLE slate revolves
+// around the day's trending crypto story (ranked by how many outlets cover
+// it, ci/news.mjs). Not news reporting: an expert take from a crypto
+// researcher who runs systematic strategies, an open question to start a
+// discussion, and the trading-psychology angle of the same story — built to
+// get replies. The take picks the story (it may skip #1 if it breaks a news
+// rule); the other two then get that same story. Headlines are the only
+// source of facts; Telegram shows the story + link once, for checking
+// before approving. The post never carries the link. No headlines (feeds
+// down) = the general rotation below, as before.
+const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND has an honest, non-forced link to crypto, markets, risk, or trading psychology — never bend a story to fit. Do NOT report the news — readers already saw the headline. Give the expert read: what it actually means underneath, a second-order effect most people will miss, or what a systematic trader would watch or change because of it (risk, liquidity, volatility, position size, exposure to an exchange or protocol, when to switch a strategy off). Take a clear, defensible stance someone could disagree with, so it invites replies. End on the stance itself — a STATEMENT, not a question (a separate draft asks the question). Name the story in a few words so the post makes sense on its own." };
+const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "ONE sharp open question to traders and researchers about this story — the kind that pulls strong opinions into the replies: what it changes in how they manage risk, whether it really matters or is noise, how their own system would react, who is actually exposed. Name the story in a few words so the question stands alone. A short setup clause is fine. Do not answer it yourself. Ask something DIFFERENT from the take already drafted for this story (shown above) — a new angle, not its point turned into a question." };
+const NEWS_PSYCH = { id: 'news-psychology', mochion: false, news: 'story', task: "The trading-psychology angle of this story: the emotional trap a headline like this sets (panic, FOMO, overreacting, needing to do something, anchoring, doom-scrolling) and what a disciplined, systematic trader does instead. Name the story in a few words. Make a point people will nod at or push back on — a STATEMENT, not a question (a separate draft asks the question). This is about the reader's head, not the market or the tech: do not repeat the take already drafted for this story (shown above)." };
 
-// 3 general pillars a day, rotating through all 5 so nothing repeats two
-// days running; the Mochion pillar swaps in for one slot roughly 1 day in 4.
-// With headlines, the news pillar takes slot 1 and the general rotation
-// keeps the other two (no headlines = the old 3-pillar slate).
+// No-news days: 3 general pillars, rotating through all 5 so nothing
+// repeats two days running; the Mochion pillar swaps in for one slot
+// roughly 1 day in 4.
 function todaysPillars(day, haveNews) {
+  if (haveNews) return [NEWS_TAKE, NEWS_QUESTION, NEWS_PSYCH];
   const picks = [0, 1, 2].map((k) => GENERAL_PILLARS[(day + k) % GENERAL_PILLARS.length]);
   if (day % 4 === 0) picks[2] = MOCHION_PILLAR;
-  return haveNews ? [NEWS_PILLAR, picks[0], picks[2]] : picks;
+  return picks;
 }
 
 const d = readJson('data/public.json');
@@ -113,9 +119,9 @@ const history = loadHistory(HISTORY_PATH);
 // any failure = no news slot today, never a failed run
 let headlines = [];
 try {
-  headlines = await fetchHeadlines({ usedTitles: history.filter((h) => h.pillar === 'news').map((h) => h.topic).filter(Boolean) });
+  headlines = await fetchHeadlines({ usedTitles: history.filter((h) => String(h.pillar).startsWith('news')).map((h) => h.topic).filter(Boolean) });
 } catch (e) { console.error('draft-posts: news fetch skipped (' + e.message + ')'); }
-console.error(`draft-posts: ${headlines.length} trending stor${headlines.length === 1 ? 'y' : 'ies'}${headlines.length ? ' — top: "' + headlines[0].title + '" (' + headlines[0].coverage + ' outlets)' : ''}`);
+console.error(`draft-posts: ${headlines.length} topic(s) today${headlines.length ? ' — top: "' + headlines[0].title + '" [' + headlines[0].buzz + ']' : ''}`);
 
 const pillarsToday = todaysPillars(day, headlines.length > 0);
 const needsMochionContext = pillarsToday.some((p) => p.mochion);
@@ -158,20 +164,25 @@ const OPENING_WINDOW_DAYS = 14;
 const openingCutoff = new Date(Date.parse(today) - OPENING_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
 const recentDraftTexts = [...history.filter((h) => h.date >= openingCutoff).map((h) => h.text), ...recentTexts.slice(0, 5)];
 
-function buildPrompt(pillar, extraAvoid = []) {
+function buildPrompt(pillar, extraAvoid = [], story = null) {
+  const storyFacts = pillar.news === 'pick'
+    ? `WHAT PEOPLE ARE TALKING ABOUT TODAY (last day or so) — crypto stories first, ranked by how many outlets cover each; then big world news and what's viral online. These headlines are the ONLY facts you may use:
+${headlines.map((h, i) => `${i + 1}. ${h.title} — [${h.buzz}]`).join('\n')}`
+    : story ? `TODAY'S TOPIC — what people are talking about right now [${story.buzz}]. How it was headlined (these are the ONLY facts you may use):
+${(story.all || [story.title]).slice(0, 6).map((t) => `- ${t}`).join('\n')}` : '';
   const newsSection = pillar.news ? `
-TODAY'S TRENDING CRYPTO STORIES, ranked by how many news outlets are covering each (last day or so) — these headlines are the ONLY facts you may use:
-${headlines.map((h, i) => `${i + 1}. ${h.title} — covered by ${h.coverage} outlet${h.coverage === 1 ? '' : 's'}`).join('\n')}
+${storyFacts}
 
 NEWS RULES:
-- you may name the coin, project, or company the headline names; state nothing the headline doesn't.
-- never a price call, "bullish"/"bearish", or a view on where anything is heading. never tell anyone to buy, sell, hold, or move funds.
-- skip headlines that are mainly about one named person, politics, sanctions, or a crime.
-- skip stories that are not about crypto (e.g. AI or big-tech news with no crypto angle).
-- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
-- start your reply with the headline's number and a pipe, then the post. example shape: 3|<post text>
-` : '';
-  const mochionSection = pillar.mochion ? `
+- facts come ONLY from the headlines above. you may name the coin, project, or company they name. you may use general, well-known knowledge of how markets and crypto work to analyse it — but never invent a specific fact, number, date, quote, or event.
+- a headline phrased as a question ("did X know?") is speculation, not a fact — never state it as something that happened.
+- never a price call, "bullish"/"bearish", or a prediction of where anything is heading. never tell anyone to buy, sell, hold, or move funds.
+${pillar.news === 'pick' ? `- skip topics that are mainly about one named person, a celebrity, sports, politics, sanctions, a tragedy, or a crime.
+` : ''}- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
+${pillar.news === 'pick' ? '- start your reply with the topic\'s number and a pipe, then the post. example shape: 3|<post text>\n' : ''}` : '';
+  const mochionSection = pillar.news ? `
+WHO IS POSTING: a seasoned crypto researcher who also runs systematic (algo) trading strategies. The post should read like an expert's sharp read on the story — insight people can't get from the headline — said in plain words anyone can follow (no jargon unless explained in a few words). It exists to start a conversation: a clear stance, a real question, something worth replying to. Do NOT mention Mochion, "the machine", or any project-specific framing, and no self-promotion.
+` : pillar.mochion ? `
 THE CAST — reference AT MOST one, only if it fits naturally, never forced:
 ${CAST.map((cc) => `- ${cc.name}: ${cc.job}`).join('\n')}
 
@@ -197,7 +208,7 @@ ${mochionGrounding.devlogNote ? `- a real recent note from the workshop: "${moch
 
   const avoid = [...extraAvoid, ...history.filter((h) => h.pillar === pillar.id).slice(-10).map((h) => h.text), ...WORN_OUT.slice(0, 4)];
 
-  return `You are drafting ONE X (Twitter) post for an account that mostly teaches broad, general trading/investing/algo-trading knowledge. It also build-in-publics a small crypto trading project called Mochion, but that is NOT today's topic unless stated below.
+  return `You are drafting ONE X (Twitter) post for an account that ${pillar.news ? 'comments on what people are talking about — crypto first — as a researcher who runs systematic trading strategies' : 'mostly teaches broad, general trading/investing/algo-trading knowledge'}. It also build-in-publics a small crypto trading project called Mochion, but that is NOT today's topic unless stated below.
 
 VOICE — follow exactly:
 ${VOICE_RULES.map((r) => '- ' + r).join('\n')}
@@ -210,9 +221,11 @@ HARD RULES, no exceptions:
 - NEVER weather, local time, a city, or any personal name.
 - NEVER invent a specific technical mechanism, metric, or threshold — teach the general, correct idea, not a fabricated specific.
 - NEVER claim a specific event, incident, or narrative happened unless it is explicitly given to you below (today's grounding or today's headlines).
-- ${pillar.news ? 'SHORT. Target 90–180 characters, hard cap 220 — the news part in a few words, then ONE takeaway.' : 'SHORT. Target 60–120 characters, hard cap 140.'} ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.
+${pillar.news
+    ? '- Target 140–240 characters, hard cap 260. One or two sentences, every word earning its place: the story in a few words, then the insight / question / point. No filler, no hedging.'
+    : '- SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.'}
 - lowercase preferred. no hashtags. no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.
-- length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.
+${pillar.news ? '' : '- length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.\n'}
 ${grounding}${newsSection}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
 ${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pillar.task}
@@ -221,11 +234,11 @@ Reply with ONLY the post text. No quotes, no preamble, no explanation.`;
 }
 
 const TRIES = 3;
-async function draftOne(pillar) {
-  const rejected = [];
+async function draftOne(pillar, story = null, alreadyDrafted = []) {
+  const rejected = [...alreadyDrafted];
   for (let tryNum = 1; tryNum <= TRIES; tryNum++) {
     let text;
-    try { text = await generate(buildPrompt(pillar, rejected), { temperature: 0.95 }); }
+    try { text = await generate(buildPrompt(pillar, rejected, story), { temperature: 0.95 }); }
     catch (e) {
       // A transient provider blip (gemini.mjs already retried 3x internally
       // and still failed — e.g. a real "high demand" 503) deserves the same
@@ -236,13 +249,13 @@ async function draftOne(pillar) {
       return null;
     }
     if (!text) return null;   // no key — degrade to nothing, caller handles it
-    let source = null;
-    if (pillar.news) {
+    let source = pillar.news === 'story' ? story : null;
+    if (pillar.news === 'pick') {
       // "<n>|<post>" — the number says which headline the take is about, so
       // Telegram can show it for checking. Unparseable = retry, never guess.
       const m = /^\s*(\d+)\s*\|\s*([\s\S]+)$/.exec(text);
       const h = m && headlines[Number(m[1]) - 1];
-      if (!h) { console.error(`draft-posts: [news] try ${tryNum} no valid headline number`); continue; }
+      if (!h) { console.error(`draft-posts: [${pillar.id}] try ${tryNum} no valid story number`); continue; }
       source = h; text = m[2];
     }
     text = text.trim().replace(/^["']|["']$/g, '');
@@ -260,9 +273,21 @@ async function draftOne(pillar) {
   return null;
 }
 
-console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => p.news ? 'news' : `${p.id} (${topics[p.id]})`).join(', ')} · history ${history.length} drafts`);
+console.error(`draft-posts: day ${day} · pillars = ${pillarsToday.map((p) => p.news ? p.id : `${p.id} (${topics[p.id]})`).join(', ')} · history ${history.length} drafts`);
 
-const drafted = (await Promise.all(pillarsToday.map(draftOne))).filter(Boolean);
+let drafted;
+if (pillarsToday[0].news === 'pick') {
+  // the take chooses the story; the question + psychology drafts follow it.
+  // If the take fails, they fall back to the top-ranked story.
+  const take = await draftOne(pillarsToday[0]);
+  const story = take?.source || headlines[0];
+  console.error(`draft-posts: today's topic = "${story.title}" [${story.buzz}]`);
+  // the take is passed along as "already drafted" so the other two take new angles
+  const rest = await Promise.all(pillarsToday.slice(1).map((p) => draftOne(p, story, take ? [take.text] : [])));
+  drafted = [take, ...rest].filter(Boolean);
+} else {
+  drafted = (await Promise.all(pillarsToday.map((p) => draftOne(p)))).filter(Boolean);
+}
 
 if (!drafted.length) {
   console.error('draft-posts: nothing clean drafted today — skipping (this is fine; not every day has to post)');
@@ -271,17 +296,21 @@ if (!drafted.length) {
 
 const candidates = drafted.map((d2, i) => ({
   n: i + 1, pillar: d2.pillar, text: d2.text,
-  ...(d2.source ? { source: { title: d2.source.title, outlet: d2.source.source, link: d2.source.link, coverage: d2.source.coverage } } : {}),
+  ...(d2.source ? { source: { title: d2.source.title, outlet: d2.source.source, link: d2.source.link, kind: d2.source.kind, buzz: d2.source.buzz } } : {}),
 }));
 console.error('draft-posts: candidates —');
 candidates.forEach((cd) => console.error(`  ${cd.n}. [${cd.pillar}] ${cd.text}`));
 
 const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
-// the news candidate carries its headline + link so the story can be checked
-// before replying with its number; only cd.text is ever posted
+// news candidates carry their story's headline + link so it can be checked
+// before replying with a number; only cd.text is ever posted. One shared
+// story = shown once at the top, not under every draft.
+const srcLine = (src) => `<i>${esc(src.title)} — ${esc(src.outlet)} · ${esc(src.buzz)}</i>\n${esc(src.link)}`;
+const storyTitles = new Set(candidates.map((cd) => cd.source?.title || null));
+const sharedStory = storyTitles.size === 1 && candidates[0].source ? candidates[0].source : null;
 const lines = candidates.map((cd) => `<b>${cd.n}.</b> [${cd.pillar}]\n${esc(cd.text)}` +
-  (cd.source ? `\n<i>re: ${esc(cd.source.title)} — ${esc(cd.source.outlet)} · covered by ${cd.source.coverage} outlet${cd.source.coverage === 1 ? '' : 's'}</i>\n${esc(cd.source.link)}` : '')).join('\n\n');
-await notify(`🍡 <b>today's drafts</b> — reply 1/2/3 to post, or "skip"\n\n${lines}`);
+  (cd.source && !sharedStory ? `\n${srcLine(cd.source)}` : '')).join('\n\n');
+await notify(`🍡 <b>today's drafts</b> — reply 1/2/3 to post, or "skip"\n\n${sharedStory ? `📰 <b>today's topic</b>\n${srcLine(sharedStory)}\n\n` : ''}${lines}`);
 
 if (DRY) { console.error('draft-posts: DRY RUN — not writing candidates.json / have_draft output'); process.exit(0); }
 

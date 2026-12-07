@@ -1,10 +1,11 @@
 name: Draft content
 
-# Daily: drafts 3 teach-first candidates (ci/draft-posts.mjs — 3 pillars,
-# Gemini, every candidate re-checked by ci/guard.mjs before it's kept; slot 1
-# reacts to the most widely covered crypto story from public RSS feeds,
-# ci/news.mjs, and
-# its Telegram entry shows the headline + link for checking),
+# Daily: drafts 3 candidates (ci/draft-posts.mjs, Gemini, every candidate
+# re-checked by ci/guard.mjs before it's kept). With news available, all 3
+# revolve around today's top topic (ci/news.mjs: crypto first, ranked by how
+# many outlets cover it; big world news and viral items after): an expert
+# take, an open question, and the psychology angle. Telegram shows the topic
+# + link once for checking. No news = the general rotation. Then it
 # sends them to Telegram numbered for a reply, and uploads them as a
 # short-lived artifact for content-approve.yml to pick up later the same day.
 # Never posts anything itself — see content-approve.yml for the "going live"
