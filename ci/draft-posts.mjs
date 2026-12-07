@@ -176,6 +176,7 @@ ${storyFacts}
 NEWS RULES:
 - facts come ONLY from the headlines above. you may name the coin, project, or company they name. you may use general, well-known knowledge of how markets and crypto work to analyse it — but never invent a specific fact, number, date, quote, or event.
 - a headline phrased as a question ("did X know?") is speculation, not a fact — never state it as something that happened.
+- keep the headline's certainty: "weighs", "mulls", "considers", "says" stay tentative — never upgrade them to "is doing" or "has done".
 - never a price call, "bullish"/"bearish", or a prediction of where anything is heading. never tell anyone to buy, sell, hold, or move funds.
 ${pillar.news === 'pick' ? `- skip topics that are mainly about one named person, a celebrity, sports, politics, sanctions, a tragedy, or a crime.
 ` : ''}- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
