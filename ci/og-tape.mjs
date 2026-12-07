@@ -14,7 +14,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import { outcome } from './x-lib.mjs';   // the ONE day-outcome rule (±FLAT_EPS) — single source
 
-const W = 1200, H = 630, WINDOW = 30;
+const W = 1200, H = 630;
+// candles shown: 30 by default (daily stamp, site OG card); the weekly post
+// asks for 90 via CARD_WINDOW (owner request 2026-12-07). Clamped 7..365.
+const WINDOW = Math.min(365, Math.max(7, Number(process.env.CARD_WINDOW) || 30));
 const C = {
   paper: '#E7DCC2', ink: '#26201C', outline: '#20180F', sec: '#6b6355',
   matcha: '#9DBB72', matchaDeep: '#587A40', red: '#B23A2E', cream: '#F1E9D6', sand: '#C9BD9E',
