@@ -79,9 +79,25 @@ const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain 
 // source of facts; Telegram shows the story + link once, for checking
 // before approving. The post never carries the link. No headlines (feeds
 // down) = the general rotation below, as before.
-const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND has an honest, non-forced link to crypto, markets, risk, or trading psychology — never bend a story to fit. Do NOT report the news — readers already saw the headline. Give the expert read: what it actually means underneath, a second-order effect most people will miss, or what a systematic trader would watch or change because of it (risk, liquidity, volatility, position size, exposure to an exchange or protocol, when to switch a strategy off). Take a clear, defensible stance someone could disagree with, so it invites replies. End on the stance itself — a STATEMENT, not a question (a separate draft asks the question). Name the story in a few words so the post makes sense on its own." };
-const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "ONE sharp open question to traders and researchers about this story — the kind that pulls strong opinions into the replies: what it changes in how they manage risk, whether it really matters or is noise, how their own system would react, who is actually exposed. Name the story in a few words so the question stands alone. A short setup clause is fine. Do not answer it yourself. Ask something DIFFERENT from the take already drafted for this story (shown above) — a new angle, not its point turned into a question." };
-const NEWS_PSYCH = { id: 'news-psychology', mochion: false, news: 'story', task: "The trading-psychology angle of this story: the emotional trap a headline like this sets (panic, FOMO, overreacting, needing to do something, anchoring, doom-scrolling) and what a disciplined, systematic trader does instead. Name the story in a few words. Make a point people will nod at or push back on — a STATEMENT, not a question (a separate draft asks the question). This is about the reader's head, not the market or the tech: do not repeat the take already drafted for this story (shown above)." };
+// Owner direction 2026-12-07: short and interesting, NOT boring/technical —
+// drive emotion, emoji welcome, exaggeration welcome. Exaggeration is about
+// TONE ("everyone's panicking"), never about FACTS: nothing invented, no
+// numbers, no price calls, no advice — the rules further down still hold.
+const NEWS_VOICE = [
+  'short, punchy, plain words a 15-year-old gets instantly — zero jargon, zero technical explanation',
+  'make people FEEL something: surprise, fear, FOMO, irony, laughter, "wait, what?"',
+  'the first few words are the hook — a reaction, a jab, a "lol", a bold claim about how people feel',
+  'exaggerate the FEELING freely ("the whole timeline is melting down", "everyone just became a cryptographer") — but never exaggerate or invent the FACTS',
+  'confident, a bit cheeky, never preachy, never a lecture, never "it is important to"',
+  'never pitches anything, never asks anyone to buy, sell, or follow',
+  'no day-of-week, date, or time-of-day references ("happy friday", "this morning") — they are often wrong and they date the post',
+  'vary it: do not lean on the same emoji or the same sarcastic ending ("sure.", "cool cool cool") every time',
+  'register examples (style only, unrelated topics — do NOT reuse their words or shape): "an exchange paused withdrawals \'for maintenance\' and the whole timeline aged five years 👀" / "a stablecoin wobbled for ten minutes and suddenly everyone has a bunker plan 🧯" / "same red candle, brand new panic. every cycle, like clockwork 🍿"',
+];
+
+const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND links to crypto or trading naturally — never bend a story to fit. Then write a HOT TAKE: a scroll-stopping first line, the story in a few plain words, and a twist, joke or bold opinion people will want to argue with or share. Feel first, think second. Statement, not a question (a separate draft asks the question)." };
+const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "A short, provocative question about this story that people can't resist answering — put the reader on the spot (what would YOU do, which side are you on, be honest…). Name the story in a few words so it stands alone. Do not answer it. A different angle from the take already drafted (shown above)." };
+const NEWS_PSYCH = { id: 'news-psychology', mochion: false, news: 'story', task: "Call out the feeling everyone has about this story right now (panic, FOMO, smugness, denial, doom-scrolling) — funny, relatable, a little savage — and flip it with the calm-trader truth in a few words. Statement, not a question. A different angle from the take already drafted (shown above)." };
 
 // No-news days: 3 general pillars, rotating through all 5 so nothing
 // repeats two days running; the Mochion pillar swaps in for one slot
@@ -182,7 +198,7 @@ ${pillar.news === 'pick' ? `- skip topics that are mainly about one named person
 ` : ''}- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
 ${pillar.news === 'pick' ? '- start your reply with the topic\'s number and a pipe, then the post. example shape: 3|<post text>\n' : ''}` : '';
   const mochionSection = pillar.news ? `
-WHO IS POSTING: a seasoned crypto researcher who also runs systematic (algo) trading strategies. The post should read like an expert's sharp read on the story — insight people can't get from the headline — said in plain words anyone can follow (no jargon unless explained in a few words). It exists to start a conversation: a clear stance, a real question, something worth replying to. Do NOT mention Mochion, "the machine", or any project-specific framing, and no self-promotion.
+WHO IS POSTING: a crypto-native trader who runs automated strategies and has seen every panic before — and is fun to follow. Think group-chat energy, not research note. Do NOT mention Mochion, "the machine", or any project-specific framing, and no self-promotion.
 ` : pillar.mochion ? `
 THE CAST — reference AT MOST one, only if it fits naturally, never forced:
 ${CAST.map((cc) => `- ${cc.name}: ${cc.job}`).join('\n')}
@@ -212,7 +228,7 @@ ${mochionGrounding.devlogNote ? `- a real recent note from the workshop: "${moch
   return `You are drafting ONE X (Twitter) post for an account that ${pillar.news ? 'comments on what people are talking about — crypto first — as a researcher who runs systematic trading strategies' : 'mostly teaches broad, general trading/investing/algo-trading knowledge'}. It also build-in-publics a small crypto trading project called Mochion, but that is NOT today's topic unless stated below.
 
 VOICE — follow exactly:
-${VOICE_RULES.map((r) => '- ' + r).join('\n')}
+${(pillar.news ? NEWS_VOICE : VOICE_RULES).map((r) => '- ' + r).join('\n')}
 ${mochionSection}
 HARD RULES, no exceptions:
 - NEVER a percentage, dollar figure, ratio, or any performance number. day counts are the only numbers allowed, and ONLY on Mochion-specific posts.
@@ -223,9 +239,9 @@ HARD RULES, no exceptions:
 - NEVER invent a specific technical mechanism, metric, or threshold — teach the general, correct idea, not a fabricated specific.
 - NEVER claim a specific event, incident, or narrative happened unless it is explicitly given to you below (today's grounding or today's headlines).
 ${pillar.news
-    ? '- Target 140–240 characters, hard cap 260. One or two sentences, every word earning its place: the story in a few words, then the insight / question / point. No filler, no hedging.'
+    ? '- SHORT. Target 60–140 characters, hard cap 180. Usually ONE sentence, two at most. If it needs explaining, it is too technical — cut it.'
     : '- SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.'}
-- lowercase preferred. no hashtags. no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.
+- lowercase preferred. no hashtags. ${pillar.news ? 'emoji welcome: 1–2 that add feeling (😬 🫠 👀 🔥 💀 🙃 😅 🤡 🧯 …), never a wall of them.' : 'no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.'}
 ${pillar.news ? '' : '- length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.\n'}
 ${grounding}${newsSection}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
