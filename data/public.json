@@ -1,8 +1,9 @@
 {
-  "generated_at": "2026-12-07T00:00:00+00:00",
+  "spec": "record.v1",
+  "generated_at": "2026-12-08T00:00:00+00:00",
   "since": "2026-06-01",
-  "as_of": "2026-12-06",
-  "days_live": 189,
+  "as_of": "2026-12-07",
+  "days_live": 190,
   "basis": {
     "pnl": "total account P&L, marked-to-market (realized + unrealized, net of fees)",
     "scope": "portfolio (aggregate)",
@@ -12,9 +13,9 @@
     "note": "no absolute capital / per-strategy / per-trade detail is published. curve is indexed to 100 at 'since'; earlier snapshots are excluded when a cutoff is set. sharpe is annualized from daily returns."
   },
   "summary": {
-    "cumulative_return_pct": 20.5,
-    "max_drawdown_pct": -7.67,
-    "sharpe": 1.74,
+    "cumulative_return_pct": 18.17,
+    "max_drawdown_pct": -8.62,
+    "sharpe": 1.52,
     "best_day_pct": 8.23,
     "worst_day_pct": -2.32
   },
@@ -1530,6 +1531,14 @@
       "low": 119.8142,
       "close": 120.4955,
       "value": 120.4955
+    },
+    {
+      "date": "2026-12-07",
+      "open": 120.0821,
+      "high": 120.2171,
+      "low": 117.5213,
+      "close": 118.1722,
+      "value": 118.1722
     }
   ],
   "monthly_returns_pct": [
@@ -1559,7 +1568,7 @@
     },
     {
       "month": "2026-12",
-      "return_pct": -1.04
+      "return_pct": -3.37
     }
   ],
   "data_quality": {
