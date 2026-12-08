@@ -93,12 +93,45 @@ const NEWS_VOICE = [
   'it may assume people already saw the news — react to it, don\'t report it. a 2–4 word nod to the story is plenty',
   'playful fake-panic, mock-serious, deadpan, or absurd exaggeration of the FEELING — never exaggerate or invent the FACTS',
   'plain words a 15-year-old gets instantly — zero jargon',
-  'emoji is part of the joke: usually ONE at the end (🤔 👀 🫠 💀 😭 🙃 🤡 🍿 🧯 …)',
+  'emoji is part of the joke, and WHERE it goes is part of the joke too: first as the reaction, mid-line in place of a word, as the reply in a two-line bit, or no emoji at all. NOT always one tacked on the end (🤔 👀 🫠 💀 😭 🙃 🤡 🍿 🧯 🫡 🏃 🧠 🪦 …)',
   'never pitches anything, never asks anyone to buy, sell, or follow; never preachy, never a lesson',
   'no day-of-week, date, or time-of-day references ("happy friday", "this morning")',
   'vary it: do not reuse the same emoji, the same opener, or the same "is X doomed" shape every day',
   'the target register (style only — do NOT copy these words or their exact shape): for a story about AI maybe cracking bitcoin → "is bitcoin doomed now? 🤔" / for an exchange pausing withdrawals → "\'scheduled maintenance\' 🙂" / for a stablecoin briefly wobbling → "everyone\'s a stablecoin expert again 🫠" / for a big hack → "ok who left the door open 👀"',
 ];
+
+// Owner, 2026-12-08: "not creative enough, emoji always at the end". Each
+// draft gets a DIFFERENT meme format (picked at random, never twice in one
+// slate), and the format says where the emoji goes. Examples are on
+// unrelated topics on purpose: the model copies on-topic examples verbatim.
+const STATEMENT_FORMATS = [
+  'the "nobody: / X:" meme, two lines. e.g. "nobody:\nevery exchange on a quiet sunday: 🧯🧯🧯"',
+  'a two-line dialogue where the emoji IS the reply. e.g. "exchange: funds are safu\neveryone: 🏃"',
+  'POV: format, emoji mid-line or none. e.g. "POV: you checked the chart once 👀 and now it\'s your whole personality"',
+  'lead with the emoji as the reaction, words after. e.g. "🪦 rip to everyone who said it couldn\'t happen"',
+  'an emoji REPLACES a word in the sentence. e.g. "the timeline\'s collective 🧠 is on fire today"',
+  'pure deadpan, NO emoji at all — the words do all the work. e.g. "ah yes. the annual everyone-becomes-a-cryptographer festival"',
+  'mock-epic narrator voice. e.g. "and lo, the stablecoin did wobble, and the people did refresh"',
+  'the "X to Y pipeline" meme. e.g. "reading one headline to panic-selling pipeline 🚀"',
+  'a "me / also me" contrast, two lines. e.g. "me: i\'m calm, i have a system\nalso me: 👀👀👀"',
+  'one or two words, then the reaction. e.g. "welp. 🫡"',
+];
+const QUESTION_FORMATS = [
+  'the emoji FIRST, then the question. e.g. "🤔 so are we all cryptographers now?"',
+  '"be honest" + the question, no emoji. e.g. "be honest, who refreshed the app ten times?"',
+  'the question, then the emoji alone on its own line as the reaction. e.g. "so who\'s still holding the bag?\n🫠"',
+  'a deadpan "wait." then the question, no emoji. e.g. "wait. the robots read the news too?"',
+  'this-or-that, emoji in the middle. e.g. "panic 😱 or pretend you saw it coming?"',
+  'a fake-innocent question. e.g. "is it normal to check the app this often? asking for a friend 🙃"',
+];
+const usedFormats = new Set();
+function pickFormat(pillar) {
+  const pool = pillar.id === 'news-question' ? QUESTION_FORMATS : STATEMENT_FORMATS;
+  const left = pool.filter((f) => !usedFormats.has(f));
+  const f = (left.length ? left : pool)[Math.floor(Math.random() * (left.length || pool.length))];
+  usedFormats.add(f);
+  return f;
+}
 
 const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND links to crypto or trading naturally — never bend a story to fit. Then write a meme one-liner reacting to it: deadpan, absurd, or mock-dramatic. A statement, not a question (a separate draft asks the question)." };
 const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "It MUST be a question and MUST end with a question mark. A tiny fake-panic or mock-serious question about this story — the kind people can't help replying to, like \"is bitcoin doomed now? 🤔\" was for an AI-cracks-bitcoin story. Do not answer it. A different joke and a different emoji from the take already drafted (shown above)." };
@@ -185,7 +218,7 @@ const OPENING_WINDOW_DAYS = 14;
 const openingCutoff = new Date(Date.parse(today) - OPENING_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
 const recentDraftTexts = [...history.filter((h) => h.date >= openingCutoff).map((h) => h.text), ...recentTexts.slice(0, 5)];
 
-function buildPrompt(pillar, extraAvoid = [], story = null) {
+function buildPrompt(pillar, extraAvoid = [], story = null, format = null) {
   const storyFacts = pillar.news === 'pick'
     ? `WHAT PEOPLE ARE TALKING ABOUT TODAY (last day or so) — crypto stories first, ranked by how many outlets cover each; then big world news and what's viral online. These headlines are the ONLY facts you may use:
 ${headlines.map((h, i) => `${i + 1}. ${h.title} — [${h.buzz}]`).join('\n')}`
@@ -197,7 +230,8 @@ ${storyFacts}
 NEWS RULES:
 - facts come ONLY from the headlines above. you may name the coin, project, or company they name. you may use general, well-known knowledge of how markets and crypto work to analyse it — but never invent a specific fact, number, date, quote, or event.
 - a headline phrased as a question ("did X know?") is speculation, not a fact — never state it as something that happened.
-- never invent a cause or a motive: "X as Y" or "X amid Y" in a headline is NOT "X because of Y". a joke can exaggerate how people feel, never why something happened.
+- never invent a cause, motive, or reason — not even as a joke, not even as a question: "X as Y" or "X amid Y" is NOT "X because of Y", and nobody "chose" or "was too busy" unless a headline says so. joke about how PEOPLE react, never about why something happened.
+- no chart emoji (📈 📉) — they read as a price call.
 - keep the headline's certainty: "weighs", "mulls", "considers", "says" stay tentative — never upgrade them to "is doing" or "has done".
 - never a price call, "bullish"/"bearish", or a prediction of where anything is heading. never tell anyone to buy, sell, hold, or move funds.
 ${pillar.news === 'pick' ? `- skip topics that are mainly about one named person, a celebrity, sports, politics, sanctions, a tragedy, or a crime.
@@ -247,11 +281,11 @@ HARD RULES, no exceptions:
 ${pillar.news
     ? `- TINY. Target 15–50 characters, hard cap ${NEWS_MAX}. One line. If it explains anything, it is too long — cut it to the joke.`
     : '- SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.'}
-- lowercase preferred. no hashtags. ${pillar.news ? 'emoji: usually exactly one, at the end, as the punchline.' : 'no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.'}
+- lowercase preferred. no hashtags. ${pillar.news ? 'emoji: follow the FORMAT below for where (or whether) it goes. never a wall of them.' : 'no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.'}
 ${pillar.news ? '' : '- length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.\n'}
 ${grounding}${newsSection}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
-${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pillar.task}
+${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pillar.task}${format ? `\n\nFORMAT FOR THIS ONE (follow it; the example is a different topic — do NOT reuse its words): ${format}\nline breaks are allowed when the format has two lines.` : ''}
 
 Reply with ONLY the post text. No quotes, no preamble, no explanation.`;
 }
@@ -259,16 +293,19 @@ Reply with ONLY the post text. No quotes, no preamble, no explanation.`;
 const TRIES = 3;
 async function draftOne(pillar, story = null, alreadyDrafted = []) {
   const rejected = [...alreadyDrafted];
-  for (let tryNum = 1; tryNum <= TRIES; tryNum++) {
+  // news drafts have more house rules (length, emoji, format) so get more tries
+  const tries = pillar.news ? 5 : TRIES;
+  for (let tryNum = 1; tryNum <= tries; tryNum++) {
     let text;
-    try { text = await generate(buildPrompt(pillar, rejected, story), { temperature: 0.95 }); }
+    const format = pillar.news ? pickFormat(pillar) : null;   // a fresh format per try too
+    try { text = await generate(buildPrompt(pillar, rejected, story, format), { temperature: 1.0 }); }
     catch (e) {
       // A transient provider blip (gemini.mjs already retried 3x internally
       // and still failed — e.g. a real "high demand" 503) deserves the same
       // second-attempt treatment as a guard rejection below, not less. Only
       // bail immediately on the LAST try.
       console.error(`draft-posts: [${pillar.id}] try ${tryNum} gemini failed (${e.message})`);
-      if (tryNum < TRIES) continue;
+      if (tryNum < tries) continue;
       return null;
     }
     if (!text) return null;   // no key — degrade to nothing, caller handles it
@@ -298,6 +335,13 @@ async function draftOne(pillar, story = null, alreadyDrafted = []) {
     const usedEmoji = new Set(alreadyDrafted.flatMap(emojiOf));
     if (pillar.news && emojiOf(text).some((e) => usedEmoji.has(e))) {
       console.error(`draft-posts: [${pillar.id}] try ${tryNum} same emoji as an earlier draft today`);
+      rejected.push(text);
+      continue;
+    }
+    // the owner's complaint was every line ending in an emoji: at most one per slate
+    const endsInEmoji = (t) => /\p{Extended_Pictographic}\uFE0F?\s*$/u.test(t);
+    if (pillar.news && endsInEmoji(text) && alreadyDrafted.some(endsInEmoji)) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} ends in an emoji like an earlier draft: ${JSON.stringify(text)}`);
       rejected.push(text);
       continue;
     }
