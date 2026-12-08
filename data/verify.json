@@ -4,24 +4,24 @@
     "name": "record-verify",
     "version": "0.1.0"
   },
-  "generated_at": "2026-12-07T08:47:54.855Z",
+  "generated_at": "2026-12-08T02:38:49.280Z",
   "scope": {
     "since": "2026-07-11"
   },
-  "verdict": "FAIL",
+  "verdict": "PASS_WITH_FINDINGS",
   "claims": {
     "append_only": "pass",
     "unbroken": "pass",
-    "bounded": "fail",
+    "bounded": "pass",
     "witnessed": "pass"
   },
   "stats": {
-    "days_published": 189,
+    "days_published": 190,
     "days_backfilled": 43,
-    "days_witnessed": 146
+    "days_witnessed": 147
   },
   "finding_counts": {
-    "error": 1,
+    "error": 0,
     "warn": 0,
     "note": 6,
     "unknown": 0
