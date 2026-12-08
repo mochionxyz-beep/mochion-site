@@ -83,21 +83,26 @@ const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain 
 // drive emotion, emoji welcome, exaggeration welcome. Exaggeration is about
 // TONE ("everyone's panicking"), never about FACTS: nothing invented, no
 // numbers, no price calls, no advice — the rules further down still hold.
+// Owner direction 2026-12-08: MEME-short. The model is "AI might crack bitcoin"
+// → "is bitcoin doomed now?🤔": a reaction, not a summary. Fun and shareable,
+// not informative, never long. It may lean on readers having seen the news.
+const NEWS_MAX = 90;   // enforced in code below, not just asked for
 const NEWS_VOICE = [
-  'short, punchy, plain words a 15-year-old gets instantly — zero jargon, zero technical explanation',
-  'make people FEEL something: surprise, fear, FOMO, irony, laughter, "wait, what?"',
-  'the first few words are the hook — a reaction, a jab, a "lol", a bold claim about how people feel',
-  'exaggerate the FEELING freely ("the whole timeline is melting down", "everyone just became a cryptographer") — but never exaggerate or invent the FACTS',
-  'confident, a bit cheeky, never preachy, never a lecture, never "it is important to"',
-  'never pitches anything, never asks anyone to buy, sell, or follow',
-  'no day-of-week, date, or time-of-day references ("happy friday", "this morning") — they are often wrong and they date the post',
-  'vary it: do not lean on the same emoji or the same sarcastic ending ("sure.", "cool cool cool") every time',
-  'register examples (style only, unrelated topics — do NOT reuse their words or shape): "an exchange paused withdrawals \'for maintenance\' and the whole timeline aged five years 👀" / "a stablecoin wobbled for ten minutes and suddenly everyone has a bunker plan 🧯" / "same red candle, brand new panic. every cycle, like clockwork 🍿"',
+  'a MEME, not a summary: the kind of one-liner people screenshot, quote, or reply "lmao" to. NOT informative, NOT an explanation, NOT a recap of the news',
+  'tiny: a few words, one line. if it reads like a sentence from an article, it is wrong',
+  'it may assume people already saw the news — react to it, don\'t report it. a 2–4 word nod to the story is plenty',
+  'playful fake-panic, mock-serious, deadpan, or absurd exaggeration of the FEELING — never exaggerate or invent the FACTS',
+  'plain words a 15-year-old gets instantly — zero jargon',
+  'emoji is part of the joke: usually ONE at the end (🤔 👀 🫠 💀 😭 🙃 🤡 🍿 🧯 …)',
+  'never pitches anything, never asks anyone to buy, sell, or follow; never preachy, never a lesson',
+  'no day-of-week, date, or time-of-day references ("happy friday", "this morning")',
+  'vary it: do not reuse the same emoji, the same opener, or the same "is X doomed" shape every day',
+  'the target register (style only — do NOT copy these words or their exact shape): for a story about AI maybe cracking bitcoin → "is bitcoin doomed now? 🤔" / for an exchange pausing withdrawals → "\'scheduled maintenance\' 🙂" / for a stablecoin briefly wobbling → "everyone\'s a stablecoin expert again 🫠" / for a big hack → "ok who left the door open 👀"',
 ];
 
-const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND links to crypto or trading naturally — never bend a story to fit. Then write a HOT TAKE: a scroll-stopping first line, the story in a few plain words, and a twist, joke or bold opinion people will want to argue with or share. Feel first, think second. Statement, not a question (a separate draft asks the question)." };
-const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "A short, provocative question about this story that people can't resist answering — put the reader on the spot (what would YOU do, which side are you on, be honest…). Name the story in a few words so it stands alone. Do not answer it. A different angle from the take already drafted (shown above)." };
-const NEWS_PSYCH = { id: 'news-psychology', mochion: false, news: 'story', task: "Call out the feeling everyone has about this story right now (panic, FOMO, smugness, denial, doom-scrolling) — funny, relatable, a little savage — and flip it with the calm-trader truth in a few words. Statement, not a question. A different angle from the take already drafted (shown above)." };
+const NEWS_TAKE = { id: 'news-take', mochion: false, news: 'pick', task: "Pick ONE topic from the list. CRYPTO IS THE FOCUS: take the top crypto story (#1) unless it breaks a rule. Choose a world-news or viral topic only if it is clearly bigger today AND links to crypto or trading naturally — never bend a story to fit. Then write a meme one-liner reacting to it: deadpan, absurd, or mock-dramatic. A statement, not a question (a separate draft asks the question)." };
+const NEWS_QUESTION = { id: 'news-question', mochion: false, news: 'story', task: "It MUST be a question and MUST end with a question mark. A tiny fake-panic or mock-serious question about this story — the kind people can't help replying to, like \"is bitcoin doomed now? 🤔\" was for an AI-cracks-bitcoin story. Do not answer it. A different joke and a different emoji from the take already drafted (shown above)." };
+const NEWS_PSYCH = { id: 'news-psychology', mochion: false, news: 'story', task: "A meme about how EVERYONE is reacting to this story (instant experts, panic, cope, smugness, doom-scrolling) — relatable and a little savage. Statement, not a question. A different joke and a different emoji from the take already drafted (shown above)." };
 
 // No-news days: 3 general pillars, rotating through all 5 so nothing
 // repeats two days running; the Mochion pillar swaps in for one slot
@@ -192,6 +197,7 @@ ${storyFacts}
 NEWS RULES:
 - facts come ONLY from the headlines above. you may name the coin, project, or company they name. you may use general, well-known knowledge of how markets and crypto work to analyse it — but never invent a specific fact, number, date, quote, or event.
 - a headline phrased as a question ("did X know?") is speculation, not a fact — never state it as something that happened.
+- never invent a cause or a motive: "X as Y" or "X amid Y" in a headline is NOT "X because of Y". a joke can exaggerate how people feel, never why something happened.
 - keep the headline's certainty: "weighs", "mulls", "considers", "says" stay tentative — never upgrade them to "is doing" or "has done".
 - never a price call, "bullish"/"bearish", or a prediction of where anything is heading. never tell anyone to buy, sell, hold, or move funds.
 ${pillar.news === 'pick' ? `- skip topics that are mainly about one named person, a celebrity, sports, politics, sanctions, a tragedy, or a crime.
@@ -239,9 +245,9 @@ HARD RULES, no exceptions:
 - NEVER invent a specific technical mechanism, metric, or threshold — teach the general, correct idea, not a fabricated specific.
 - NEVER claim a specific event, incident, or narrative happened unless it is explicitly given to you below (today's grounding or today's headlines).
 ${pillar.news
-    ? '- SHORT. Target 60–140 characters, hard cap 180. Usually ONE sentence, two at most. If it needs explaining, it is too technical — cut it.'
+    ? `- TINY. Target 15–50 characters, hard cap ${NEWS_MAX}. One line. If it explains anything, it is too long — cut it to the joke.`
     : '- SHORT. Target 60–120 characters, hard cap 140. ONE idea, ONE breath. If you have two points, keep the stronger one and delete the rest — do not stack clauses with "and"/"so"/semicolons to fit more in. A reader should get it in under 3 seconds.'}
-- lowercase preferred. no hashtags. ${pillar.news ? 'emoji welcome: 1–2 that add feeling (😬 🫠 👀 🔥 💀 🙃 😅 🤡 🧯 …), never a wall of them.' : 'no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.'}
+- lowercase preferred. no hashtags. ${pillar.news ? 'emoji: usually exactly one, at the end, as the punchline.' : 'no emoji unless it is 🍡 and only on a Mochion-specific post where it truly fits.'}
 ${pillar.news ? '' : '- length calibration, this is the target register: "cutting losses early is the whole skill. everything else is commentary." — that short, that plain, ONE thought.\n'}
 ${grounding}${newsSection}${avoid.length ? `\nthese lines were ALREADY drafted recently — do NOT reuse their wording, their opening words, or their "<thing> is just <thing>" shape. say something genuinely different:\n${avoid.map((x) => `"${x}"`).join('\n')}\n` : ''}${recentTexts.length ? `\ndo NOT repeat the angle of these recent posts:\n${recentTexts.slice(0, 8).map((x) => `"${x}"`).join('\n')}` : ''}
 
@@ -276,6 +282,31 @@ async function draftOne(pillar, story = null, alreadyDrafted = []) {
       source = h; text = m[2];
     }
     text = text.trim().replace(/^["']|["']$/g, '');
+    if (pillar.news && /\d/.test(text)) {
+      // a meme needs no figures, and headline figures ("15 billion") read as
+      // stats; invented ones ("2050") are worse
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} has a number: ${JSON.stringify(text)}`);
+      rejected.push(text);
+      continue;
+    }
+    if (pillar.id === 'news-question' && !text.includes('?')) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} not a question: ${JSON.stringify(text)}`);
+      continue;
+    }
+    // three drafts with the same emoji read like a bot: one per slate
+    const emojiOf = (t) => t.match(/\p{Extended_Pictographic}/gu) || [];
+    const usedEmoji = new Set(alreadyDrafted.flatMap(emojiOf));
+    if (pillar.news && emojiOf(text).some((e) => usedEmoji.has(e))) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} same emoji as an earlier draft today`);
+      rejected.push(text);
+      continue;
+    }
+    if (pillar.news && text.length > NEWS_MAX) {
+      // the owner wants memes, not recaps: an over-long news line is a miss
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} too long for a meme (${text.length} > ${NEWS_MAX})`);
+      rejected.push(text);
+      continue;
+    }
     const g = check(text);
     if (g.ok) {
       // a repeat is worse than a quiet day: on the last try, drop it
@@ -299,9 +330,13 @@ if (pillarsToday[0].news === 'pick') {
   const take = await draftOne(pillarsToday[0]);
   const story = take?.source || headlines[0];
   console.error(`draft-posts: today's topic = "${story.title}" [${story.buzz}]`);
-  // the take is passed along as "already drafted" so the other two take new angles
-  const rest = await Promise.all(pillarsToday.slice(1).map((p) => draftOne(p, story, take ? [take.text] : [])));
-  drafted = [take, ...rest].filter(Boolean);
+  // each earlier draft is passed along as "already drafted" so the next one
+  // takes a new joke and a new emoji — sequential, so they can see each other
+  drafted = take ? [take] : [];
+  for (const p of pillarsToday.slice(1)) {
+    const d = await draftOne(p, story, drafted.map((x) => x.text));
+    if (d) drafted.push(d);
+  }
 } else {
   drafted = (await Promise.all(pillarsToday.map((p) => draftOne(p)))).filter(Boolean);
 }
