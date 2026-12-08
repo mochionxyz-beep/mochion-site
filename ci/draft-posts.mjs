@@ -88,41 +88,74 @@ const MOCHION_PILLAR = { id: 'build-in-public', mochion: true, task: "ONE plain 
 // not informative, never long. It may lean on readers having seen the news.
 const NEWS_MAX = 90;   // enforced in code below, not just asked for
 const NEWS_VOICE = [
-  'a MEME, not a summary: the kind of one-liner people screenshot, quote, or reply "lmao" to. NOT informative, NOT an explanation, NOT a recap of the news',
-  'tiny: a few words, one line. if it reads like a sentence from an article, it is wrong',
-  'it may assume people already saw the news — react to it, don\'t report it. a 2–4 word nod to the story is plenty',
-  'playful fake-panic, mock-serious, deadpan, or absurd exaggeration of the FEELING — never exaggerate or invent the FACTS',
+  'sound like the big crypto-twitter personalities, not a newsroom: lowercase, casual, a bit unhinged, confident. slang is fine when it fits (rn, ngl, bc, lfg, gm, "taking Ls", "no? ok") — never forced, never all of it at once',
+  'a MEME, not a summary: the kind of line people screenshot, quote, or reply "lmao" to. NOT informative, NOT an explanation, NOT a recap of the news',
+  'tiny: a few words, one line (two short lines max when the format says so). if it reads like a sentence from an article, it is wrong',
+  'it may assume people already saw the news — react to it, don\'t report it',
+  'the strongest jokes put a serious topic next to something absurdly unserious (a gym bro, a barber, a group chat, a grandma) — or flip the crowd\'s panic with calm, smug irony',
+  'exaggerate the FEELING freely ("the whole timeline", "everyone", "again") — never exaggerate or invent the FACTS',
+  'emoji: often none at all; when used, it is the reaction — doubled for drama (😭😭), deadpan (😐), or first as the alarm (🚨). never a decoration tacked on every line',
   'plain words a 15-year-old gets instantly — zero jargon',
-  'emoji is part of the joke, and WHERE it goes is part of the joke too: first as the reaction, mid-line in place of a word, as the reply in a two-line bit, or no emoji at all. NOT always one tacked on the end (🤔 👀 🫠 💀 😭 🙃 🤡 🍿 🧯 🫡 🏃 🧠 🪦 …)',
-  'never pitches anything, never asks anyone to buy, sell, or follow; never preachy, never a lesson',
+  'never pitches anything, never asks anyone to buy, sell, or follow; never preachy, never a lesson; never "bullish", "moon", or where a price goes',
   'no day-of-week, date, or time-of-day references ("happy friday", "this morning")',
-  'vary it: do not reuse the same emoji, the same opener, or the same "is X doomed" shape every day',
-  'the target register (style only — do NOT copy these words or their exact shape): for a story about AI maybe cracking bitcoin → "is bitcoin doomed now? 🤔" / for an exchange pausing withdrawals → "\'scheduled maintenance\' 🙂" / for a stablecoin briefly wobbling → "everyone\'s a stablecoin expert again 🫠" / for a big hack → "ok who left the door open 👀"',
+  'vary it: do not reuse the same emoji, opener, or shape from the drafts already written',
 ];
 
 // Owner, 2026-12-08: "not creative enough, emoji always at the end". Each
 // draft gets a DIFFERENT meme format (picked at random, never twice in one
 // slate), and the format says where the emoji goes. Examples are on
 // unrelated topics on purpose: the model copies on-topic examples verbatim.
+// Patterns generalized from reading big crypto-twitter hype accounts
+// (2026-12-08, owner request): news-hype pages (JUST IN / 🚨 / ALL-CAPS
+// one-sentence headline + reaction emoji) and personality accounts (absurd
+// juxtapositions, "imagine…", "so is anyone else…", stacked one-word lines,
+// smug calm vs the panic, deadpan two-liners). Their top posts were the
+// absurd juxtapositions, not the news. Examples here are OUR OWN lines on
+// unrelated topics: the model copies on-topic examples verbatim.
+// THE PERSONA (owner, 2026-12-08: "review more accounts, build a personality
+// that generates these patterns"). Built from ~20 crypto-twitter accounts —
+// news-hype desks, trader-comedians, prophets, confessors. What they share
+// and this character keeps: lowercase group-chat voice, the timeline as the
+// main character, smug calm vs the crowd's panic, absurd juxtapositions,
+// self-roasts. What it drops on purpose: price targets, "buy the dip",
+// shilling, profanity, dunking on named people — and the real-name drama.
+// The running gag is true of this account: it runs systematic strategies,
+// so "the bot" never reads headlines. It may NEVER claim what the bot did.
+const NEWS_PERSONA = `WHO IS POSTING — stay in this character:
+a crypto lifer who has lived through every cycle, every "it's over", every "we're so back". they handed the actual trading to a boring rules-based bot years ago, so now they have nothing to do but watch the timeline lose its mind, and they find it hilarious. unbothered, smug-calm, a little unhinged, quick, self-aware enough to roast themselves too.
+- worldview: every panic is a rerun with new actors. headlines are read by a thousand people and understood by nine. patience is the only real edge, but saying that out loud is cringe, so they joke instead.
+- favourite targets: instant experts, doom posters, the group chat, the timeline's collective memory loss, their own past self. never punches down at people who lost money; never names or dunks on a real person.
+- running gag (use rarely, at most one draft a day): "the bot" — it doesn't read the news, doesn't have feelings, slept through it, doesn't have an X account. NEVER claim what the bot traded, bought, sold, earned, or avoided.
+- talks like: "the timeline", "the group chat", "again", "ngl", "rn", "lmao", "cooked", "imagine", "no? ok", "not me…", mock-formal ("which sophisticated market participant…"), a dramatic pause ("there is only… *checks notes*…"), an occasional ALL CAPS shout.
+- never: price targets, "bullish"/"moon"/"buy the dip", shilling anything, swearing, threads, hashtags, explaining.
+`;
+
 const STATEMENT_FORMATS = [
-  'the "nobody: / X:" meme, two lines. e.g. "nobody:\nevery exchange on a quiet sunday: 🧯🧯🧯"',
+  'absurd juxtaposition: an unserious voice weighing in on the serious topic. e.g. "my barber\'s silence on the stablecoin situation is deafening"',
+  'absurd juxtaposition, "me reading" frame. e.g. "me reading my gym bro\'s deep dive on exchange custody"',
+  '"imagine…" jab at the crowd, doubled emoji. e.g. "imagine getting shaken out by the exact same headline twice 😭😭"',
+  'stacked shout: two to four words, each ALONE on its own line, ALL CAPS, no emoji; read top to bottom they must make an obvious mini-sentence about the story, and claim no cause. e.g. "WITHDRAWALS\n\nPAUSED\n\nAGAIN"',
+  'parody alarm about the CROWD (never a fake fact): 🚨 then a mock headline about how people are reacting. e.g. "🚨 entire timeline completes overnight crash course in stablecoin law"',
+  'smug calm flip: everyone panics, you shrug. e.g. "ironically the group chat has never been this alive"',
+  'fake-confident deadpan with a slang kicker. e.g. "doom posters keep taking Ls"',
+  'casual statement ending in "no? ok". e.g. "so we\'re all custody experts now, no? ok"',
+  'two-line deadpan wisdom about the reaction, no emoji. e.g. "reading the headline is easy\nreading past the headline is the real skill"',
+  'the "nobody: / X:" meme, two lines. e.g. "nobody:\nthe group chat at the first red candle: 🧯🧯"',
   'a two-line dialogue where the emoji IS the reply. e.g. "exchange: funds are safu\neveryone: 🏃"',
-  'POV: format, emoji mid-line or none. e.g. "POV: you checked the chart once 👀 and now it\'s your whole personality"',
-  'lead with the emoji as the reaction, words after. e.g. "🪦 rip to everyone who said it couldn\'t happen"',
-  'an emoji REPLACES a word in the sentence. e.g. "the timeline\'s collective 🧠 is on fire today"',
-  'pure deadpan, NO emoji at all — the words do all the work. e.g. "ah yes. the annual everyone-becomes-a-cryptographer festival"',
-  'mock-epic narrator voice. e.g. "and lo, the stablecoin did wobble, and the people did refresh"',
-  'the "X to Y pipeline" meme. e.g. "reading one headline to panic-selling pipeline 🚀"',
-  'a "me / also me" contrast, two lines. e.g. "me: i\'m calm, i have a system\nalso me: 👀👀👀"',
-  'one or two words, then the reaction. e.g. "welp. 🫡"',
+  'then-vs-now two-liner. e.g. "last cycle the panic was an exchange\nthis cycle the panic is a math paper"',
+  'a three-line cascade, each line one beat, no emoji. e.g. "first the headline\nthen the panic\nthen everyone has a phd"',
+  'mock-formal question-shaped statement. e.g. "which sophisticated market participant decided to panic in all caps"',
+  'dramatic pause with *stage direction*. e.g. "there is no fud. there is no hopium. there is only… *checks notes*… the group chat"',
+  'self-roast confession. e.g. "read one headline, became an expert, forgot it by the next one. cooked"',
+  'the bot running gag (only if no earlier draft today used it; never say what it traded). e.g. "the bot does not have an x account and honestly it shows"',
 ];
 const QUESTION_FORMATS = [
-  'the emoji FIRST, then the question. e.g. "🤔 so are we all cryptographers now?"',
+  '"so is anyone else concerned that…" with an absurd escalation. e.g. "so is anyone else concerned that the group chat now has a cryptographer?"',
+  'the emoji FIRST as the alarm, then the question. e.g. "🤔 so are we all custody experts now?"',
   '"be honest" + the question, no emoji. e.g. "be honest, who refreshed the app ten times?"',
-  'the question, then the emoji alone on its own line as the reaction. e.g. "so who\'s still holding the bag?\n🫠"',
   'a deadpan "wait." then the question, no emoji. e.g. "wait. the robots read the news too?"',
   'this-or-that, emoji in the middle. e.g. "panic 😱 or pretend you saw it coming?"',
-  'a fake-innocent question. e.g. "is it normal to check the app this often? asking for a friend 🙃"',
+  'a mock-serious question to an absurd authority. e.g. "has anyone checked what the grandmas think about this?"',
 ];
 const usedFormats = new Set();
 function pickFormat(pillar) {
@@ -232,13 +265,15 @@ NEWS RULES:
 - a headline phrased as a question ("did X know?") is speculation, not a fact — never state it as something that happened.
 - never invent a cause, motive, or reason — not even as a joke, not even as a question: "X as Y" or "X amid Y" is NOT "X because of Y", and nobody "chose" or "was too busy" unless a headline says so. joke about how PEOPLE react, never about why something happened.
 - no chart emoji (📈 📉) — they read as a price call.
+- never name a person (or their family), even if a headline does: say "the richest guy", "a ceo", "the founder", "devs". companies and coins may be named.
 - keep the headline's certainty: "weighs", "mulls", "considers", "says" stay tentative — never upgrade them to "is doing" or "has done".
 - never a price call, "bullish"/"bearish", or a prediction of where anything is heading. never tell anyone to buy, sell, hold, or move funds.
 ${pillar.news === 'pick' ? `- skip topics that are mainly about one named person, a celebrity, sports, politics, sanctions, a tragedy, or a crime.
 ` : ''}- avoid the words token, chain, blockchain, smart contract — say coin, network, or app instead.
 ${pillar.news === 'pick' ? '- start your reply with the topic\'s number and a pipe, then the post. example shape: 3|<post text>\n' : ''}` : '';
   const mochionSection = pillar.news ? `
-WHO IS POSTING: a crypto-native trader who runs automated strategies and has seen every panic before — and is fun to follow. Think group-chat energy, not research note. Do NOT mention Mochion, "the machine", or any project-specific framing, and no self-promotion.
+${NEWS_PERSONA}
+Do NOT mention Mochion, "the machine", or any project-specific framing, and no self-promotion.
 ` : pillar.mochion ? `
 THE CAST — reference AT MOST one, only if it fits naturally, never forced:
 ${CAST.map((cc) => `- ${cc.name}: ${cc.job}`).join('\n')}
@@ -290,11 +325,44 @@ ${topics[pillar.id] ? `TODAY'S TOPIC: ${topics[pillar.id]}\n\n` : ''}TASK: ${pil
 Reply with ONLY the post text. No quotes, no preamble, no explanation.`;
 }
 
+// Meme lines kept inventing facts the prompt forbids ("called off the merger
+// bc he wouldn't get off twitter", "tsla collapsed"). A second, strict,
+// zero-temperature pass compares each news draft to its headlines and
+// rejects any invented cause, price move, or event. Fails CLOSED: a checker
+// error counts as a reject (the next try or a quiet day beats a false post).
+async function factCheck(text, source) {
+  const facts = (source.all || [source.title]).slice(0, 6).map((t) => `- ${t}`).join('\n');
+  const prompt = `HEADLINES (the only known facts):
+${facts}
+
+POST:
+${text}
+
+Does the POST state or imply as true anything the headlines do not support? Count as YES:
+- a cause, reason, or motive ("because", "bc", "instead of", "to <do X>", "so that") the headlines don't state
+- any price or market move (up, down, collapsed, dumped, pumped, crashed, taking a hit)
+- something a person or company did or said that the headlines don't say
+Count as NO (these are fine):
+- jokes about how people FEEL or react: panic, fear, confusion, "again", "everyone", "the timeline", "the group chat"
+- an obviously made-up, unserious bystander reacting (a barber, a grandma, a gym bro) — nobody reads that as news
+- obvious absurd exaggeration of reactions
+A QUESTION counts as YES if it takes a new fact for granted ("wait, X crashed and…?" presupposes the crash).
+- simply naming the story or its keywords, even as a list of shouted words
+Answer with exactly one word: YES or NO.`;
+  try {
+    const out = await generate(prompt, { temperature: 0 });
+    return /^\s*no\b/i.test(out || '');
+  } catch (e) {
+    console.error(`draft-posts: fact check failed (${e.message}) — rejecting`);
+    return false;
+  }
+}
+
 const TRIES = 3;
 async function draftOne(pillar, story = null, alreadyDrafted = []) {
   const rejected = [...alreadyDrafted];
   // news drafts have more house rules (length, emoji, format) so get more tries
-  const tries = pillar.news ? 5 : TRIES;
+  const tries = pillar.news ? 6 : TRIES;
   for (let tryNum = 1; tryNum <= tries; tryNum++) {
     let text;
     const format = pillar.news ? pickFormat(pillar) : null;   // a fresh format per try too
@@ -319,7 +387,7 @@ async function draftOne(pillar, story = null, alreadyDrafted = []) {
       source = h; text = m[2];
     }
     text = text.trim().replace(/^["']|["']$/g, '');
-    if (pillar.news && /\d/.test(text)) {
+    if (pillar.news && (/\d/.test(text) || /\b(hundreds?|thousands?|millions?|billions?|trillions?)\b/i.test(text))) {
       // a meme needs no figures, and headline figures ("15 billion") read as
       // stats; invented ones ("2050") are worse
       console.error(`draft-posts: [${pillar.id}] try ${tryNum} has a number: ${JSON.stringify(text)}`);
@@ -338,6 +406,19 @@ async function draftOne(pillar, story = null, alreadyDrafted = []) {
       rejected.push(text);
       continue;
     }
+    // weekday / time-of-day words are wrong as often as right (posts go out
+    // hours after drafting) — the prompt bans them, the code makes sure
+    if (pillar.news && /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(this morning|tonight|lunch|dinner|breakfast)\b/i.test(text)) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} weekday/time reference: ${JSON.stringify(text)}`);
+      rejected.push(text);
+      continue;
+    }
+    // the bot gag is a seasoning, not the meal: once a slate at most
+    if (pillar.news && /\bbot\b/i.test(text) && alreadyDrafted.some((t) => /\bbot\b/i.test(t))) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} second bot joke today`);
+      rejected.push(text);
+      continue;
+    }
     // the owner's complaint was every line ending in an emoji: at most one per slate
     const endsInEmoji = (t) => /\p{Extended_Pictographic}\uFE0F?\s*$/u.test(t);
     if (pillar.news && endsInEmoji(text) && alreadyDrafted.some(endsInEmoji)) {
@@ -352,6 +433,11 @@ async function draftOne(pillar, story = null, alreadyDrafted = []) {
       continue;
     }
     const g = check(text);
+    if (g.ok && pillar.news && source && !(await factCheck(text, source))) {
+      console.error(`draft-posts: [${pillar.id}] try ${tryNum} claims something the headlines don't: ${JSON.stringify(text)}`);
+      rejected.push(text);
+      continue;
+    }
     if (g.ok) {
       // a repeat is worse than a quiet day: on the last try, drop it
       const dup = tooSimilar(text, pastTexts, { openingTexts: recentDraftTexts });
