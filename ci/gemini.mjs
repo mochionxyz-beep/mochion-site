@@ -24,7 +24,16 @@
 // but gets both from a SINGLE call by asking the model for two REPLY:
 // lines in one completion (see its buildPrompt) — not a second call.
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+// gemini-3.5-flash was deprecated 2026-10-08; Google has silently routed it
+// to gemini-3.6-flash since then, so every draft from that date on already
+// came from 3.6 with thinkingBudget:0 and full sentences. Pinned by name so
+// the drafter doesn't depend on that redirect.
+// Before moving to a newer generation (e.g. 3.8): 3.6 already IGNORES
+// sampling params like `temperature`, and Google says future generations
+// will REJECT them with an error — drop `temperature` from call() first.
+// https://ai.google.dev/gemini-api/docs/deprecations
+// https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 const TIMEOUT_MS = 20_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
