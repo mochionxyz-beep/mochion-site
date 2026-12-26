@@ -1,12 +1,10 @@
 {
-  "week_start": "2026-12-17",
+  "week_start": "2026-12-18",
   "stations": [
     {
       "cast": "dispatcher",
-      "changes": 2,
-      "highlights": [
-        "cleaned up the shift log"
-      ]
+      "changes": 1,
+      "highlights": []
     }
   ],
   "notes": []
