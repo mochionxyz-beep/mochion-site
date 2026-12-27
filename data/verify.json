@@ -4,7 +4,7 @@
     "name": "record-verify",
     "version": "0.1.0"
   },
-  "generated_at": "2026-12-26T06:21:04.218Z",
+  "generated_at": "2026-12-27T06:10:17.528Z",
   "scope": {
     "since": "2026-07-11"
   },
@@ -16,14 +16,14 @@
     "witnessed": "fail"
   },
   "stats": {
-    "days_published": 208,
+    "days_published": 209,
     "days_backfilled": 43,
-    "days_witnessed": 165
+    "days_witnessed": 166
   },
   "finding_counts": {
     "error": 0,
     "warn": 0,
     "note": 6,
-    "unknown": 164
+    "unknown": 165
   }
 }
