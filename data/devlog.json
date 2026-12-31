@@ -1,5 +1,11 @@
 {
-  "week_start": "2026-12-22",
-  "stations": [],
+  "week_start": "2026-12-23",
+  "stations": [
+    {
+      "cast": "dispatcher",
+      "changes": 1,
+      "highlights": []
+    }
+  ],
   "notes": []
 }
