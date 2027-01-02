@@ -16,7 +16,7 @@ import { outcome } from './x-lib.mjs';   // the ONE day-outcome rule (±FLAT_EPS
 
 const W = 1200, H = 630;
 // candles shown: 30 by default (daily stamp, site OG card); the weekly post
-// asks for 90 via CARD_WINDOW (owner request 2026-12-07). Clamped 7..365.
+// asks for 90 and the monthly retro for 180 via CARD_WINDOW. Clamped 7..365.
 const WINDOW = Math.min(365, Math.max(7, Number(process.env.CARD_WINDOW) || 30));
 const C = {
   paper: '#E7DCC2', ink: '#26201C', outline: '#20180F', sec: '#6b6355',
@@ -102,6 +102,13 @@ const deltas = (curve, prevClose) => curve.map((p, i) => {
   return (p.close ?? p.value) - prev;
 });
 
+// body width + line weights for a given day pitch (px). Past ~90 days the 6px
+// minimum body would overlap its neighbours, so long windows get thinner marks.
+function candleSize(pitch) {
+  if (pitch < 9) return { cw: Math.max(1.5, pitch * 0.62), wick: 1.2, edge: 0.5 };
+  return { cw: Math.max(6, Math.min(26, pitch * 0.62)), wick: 2.4, edge: 1.6 };
+}
+
 function candles(curve, CH, prevClose) {
   const n = curve.length;
   const lo = Math.min(...curve.map((p) => p.low ?? p.value));
@@ -109,7 +116,7 @@ function candles(curve, CH, prevClose) {
   const pad = (hi - lo) * 0.10 || 2, min = lo - pad, max = hi + pad;
   const X = (i) => CH.x + (n <= 1 ? CH.w / 2 : (CH.w * i) / (n - 1));
   const Y = (v) => CH.y + CH.h * (1 - (v - min) / (max - min || 1));
-  const cw = Math.max(6, Math.min(26, (CH.w / n) * 0.62));
+  const { cw, wick, edge } = candleSize(CH.w / n);
   const dd = deltas(curve, prevClose);
   const openLvl = curve[0].open ?? curve[0].value;
   let out = `<line x1="${CH.x}" y1="${Y(openLvl).toFixed(1)}" x2="${CH.x + CH.w}" y2="${Y(openLvl).toFixed(1)}" stroke="${C.sec}" stroke-width="2" stroke-dasharray="8 8"/>`;
@@ -117,8 +124,8 @@ function candles(curve, CH, prevClose) {
     const o = p.open ?? p.value, c2 = p.close ?? p.value, hh = p.high ?? Math.max(o, c2), ll = p.low ?? Math.min(o, c2);
     const col = outcomeOf(dd[i]);
     const x = X(i), yo = Y(o), yc = Y(c2), top = Math.min(yo, yc), bh = Math.max(2, Math.abs(yc - yo));
-    out += `<line x1="${x.toFixed(1)}" y1="${Y(hh).toFixed(1)}" x2="${x.toFixed(1)}" y2="${Y(ll).toFixed(1)}" stroke="${col.stroke}" stroke-width="2.4"/>
-    <rect x="${(x - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="1.6"/>`;
+    out += `<line x1="${x.toFixed(1)}" y1="${Y(hh).toFixed(1)}" x2="${x.toFixed(1)}" y2="${Y(ll).toFixed(1)}" stroke="${col.stroke}" stroke-width="${wick}"/>
+    <rect x="${(x - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="${edge}"/>`;
   });
   return out;
 }
@@ -127,7 +134,7 @@ function windowTicks(curve, CH, prevClose, y) {
   // color) — the strip and the chart can never look misaligned again.
   const n = curve.length;
   const X = (i) => CH.x + (n <= 1 ? CH.w / 2 : (CH.w * i) / (n - 1));
-  const cw = Math.max(6, Math.min(26, (CH.w / n) * 0.62));
+  const { cw } = candleSize(CH.w / n);
   const dd = deltas(curve, prevClose);
   return dd.map((delta, i) =>
     `<rect x="${(X(i) - cw / 2).toFixed(1)}" y="${y}" width="${cw.toFixed(1)}" height="8" fill="${outcomeOf(delta).fill}"/>`

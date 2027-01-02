@@ -13,7 +13,8 @@ import { notify } from './notify.mjs';
 // render og/tape.png fresh — called only after the guards pass and it's a real
 // post, so a skipped/dry run never spends a render (the workflow no longer does).
 function renderCard() {
-  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./og-tape.mjs', import.meta.url))], { stdio: 'inherit' });
+  // the monthly card shows the last 180 days (daily stamp 30, weekly 90)
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./og-tape.mjs', import.meta.url))], { stdio: 'inherit', env: { ...process.env, CARD_WINDOW: '180' } });
   if (r.status !== 0) throw new Error(`card render failed (og-tape.mjs exited ${r.status})`);
 }
 
